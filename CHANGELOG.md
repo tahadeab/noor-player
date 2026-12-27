@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Foreground `PlaybackService` built on Media3 `MediaSessionService` with a single shared ExoPlayer: background audio/video playback, system media notification (play/pause/seek), lockscreen/headset keys and runtime notification permission request on Android 13+.
+- DLNA / UPnP casting: SSDP discovery of renderers and media servers, ContentDirectory browsing and AVTransport playback in the new "Cast to TV (DLNA)" sheet.
+- Robolectric unit tests for UPnP device description and DIDL-Lite parsing.
+
+### Changed
+- Video player, mini player and Now Playing screen are now driven by the shared `MediaController` (removed the old in-app `AudioPlaybackHost`), so playback state and volume boost stay consistent across screens and the notification.
+- Audio keeps playing through the background service when switching tabs or leaving the app.
+
 ## [v1.2.0] - 2026-12-27
 
 ### Added

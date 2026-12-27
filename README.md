@@ -24,7 +24,8 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 - 🎞️ Real **Media3 ExoPlayer** video engine with hardware/software decoder badge (HW+ / HW / SW)
 - 📱 **Picture-in-Picture** (manual button + automatic entry when leaving the app during playback)
 - 🎵 Dedicated **Noor Music** player: track list, mini player and full-screen Now Playing with shuffle, repeat and seek
-- 🔁 Playback continues while browsing other tabs
+- 🔁 **Background playback** via a Media3 `MediaSessionService` with a system media notification (play/pause/seek, lockscreen and headset controls)
+- 📺 **DLNA / UPnP casting**: discover TVs, speakers and media servers on your Wi-Fi, browse server folders and cast directly to a renderer
 - ⚡ Playback speed control (0.25×–2×)
 - 🌐 Network streaming via a URL dialog (`NetworkStreamDialog`)
 - 💬 Multi-audio and subtitle selector, subtitle delay and local `.srt` loading
@@ -64,7 +65,7 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 |---|---|
 | Language | Kotlin |
 | UI | Jetpack Compose + Material 3, Material Icons Extended |
-| Media | AndroidX Media3 (ExoPlayer, UI, Common) |
+| Media | AndroidX Media3 (ExoPlayer, Session, UI, Common) |
 | Local DB | Room (KSP) |
 | Images | Coil Compose |
 | Networking | OkHttp (update manager) |
@@ -79,12 +80,14 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 app/src/main/java/com/example/
 ├── MainActivity.kt
 ├── data/
+│   ├── cast/          # SSDP discovery, DLNA ContentDirectory/AVTransport client
 │   ├── db/            # Room database, DAO and entities
 │   ├── model/         # MediaModels
 │   ├── repository/    # MediaRepository
 │   └── update/        # UpdateManager, VersionUtils
+├── playback/          # PlaybackService (MediaSessionService + shared ExoPlayer)
 └── ui/
-    ├── components/    # Player overlay, HUD, sheets, dialogs, audio host
+    ├── components/    # Player overlay, HUD, sheets, dialogs, cast sheet
     ├── screens/       # Video, audio, folders, streams, vault, settings
     ├── theme/         # Material 3 colors, themes and typography
     └── viewmodel/     # MXPlayerViewModel
@@ -114,8 +117,8 @@ Or open the project in Android Studio and press **Run**.
 Push a tag, and the release workflow stamps `versionName` from the tag, builds and signs the APK, and publishes it with a `.sha256` checksum:
 
 ```bash
-git tag v1.2.0
-git push origin v1.2.0
+git tag v1.3.0
+git push origin v1.3.0
 ```
 
 ---
@@ -128,7 +131,8 @@ git push origin v1.2.0
 | `READ_MEDIA_VIDEO` / `READ_MEDIA_AUDIO` | Access local media (Android 13+) |
 | `READ_EXTERNAL_STORAGE` (≤ API 32) | Access local media on older versions |
 | `REQUEST_INSTALL_PACKAGES` | Install downloaded in-app updates |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reserved for background media playback |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Background media playback service |
+| `POST_NOTIFICATIONS` | Show the media playback notification (Android 13+) |
 
 ---
 

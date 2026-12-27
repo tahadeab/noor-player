@@ -32,6 +32,7 @@ import com.example.data.update.UpdateInfo
 import com.example.data.update.UpdateManager
 import com.example.data.update.VersionUtils
 import com.example.ui.components.UpdateAvailableDialog
+import com.example.ui.components.CastSheet
 import com.example.ui.components.AudioSubtitleSelectorSheet
 import com.example.ui.components.EqualizerSheet
 import com.example.ui.components.PlaybackSpeedSheet
@@ -180,6 +181,9 @@ fun MXPlayerApp(
     var showVault by remember { mutableStateOf(false) }
     val vaultOpen = showVault && isVaultUnlocked
 
+    // DLNA / UPnP casting sheet.
+    var showCastSheet by remember { mutableStateOf(false) }
+
     // Automatic update check against GitHub Releases (at most once every 12 hours).
     val context = LocalContext.current
     val updateManager = remember { UpdateManager(context) }
@@ -263,6 +267,7 @@ fun MXPlayerApp(
                         if (isVaultUnlocked) showVault = true else viewModel.openVaultPinDialog()
                     },
                     onOpenEqualizer = { viewModel.openEqualizerSheet() },
+                    onOpenCast = { showCastSheet = true },
                     sortOption = sortOption,
                     onSortOptionSelected = { sort -> viewModel.setSortOption(sort) },
                     onBackClick = when {
@@ -448,6 +453,10 @@ fun MXPlayerApp(
             formatTime = { viewModel.formatTimeMs(it) },
             onDismiss = { viewModel.closeTrimmerDialog() }
         )
+    }
+
+    if (showCastSheet) {
+        CastSheet(onDismiss = { showCastSheet = false })
     }
 
     availableUpdate?.let { info ->

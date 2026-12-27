@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Equalizer
@@ -71,6 +72,7 @@ fun MXTopBar(
     onOpenNetworkStream: () -> Unit,
     onOpenVault: () -> Unit,
     onOpenEqualizer: () -> Unit,
+    onOpenCast: () -> Unit = {},
     sortOption: String = "date",
     onSortOptionSelected: (String) -> Unit,
     onBackClick: (() -> Unit)? = null
@@ -219,6 +221,15 @@ fun MXTopBar(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = RoundedCornerShape(16.dp)
                             ) {
+                                DropdownMenuItem(
+                                    text = { Text("Cast to TV (DLNA)") },
+                                    leadingIcon = { Icon(Icons.Default.Cast, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary) },
+                                    onClick = {
+                                        showMoreMenu = false
+                                        onOpenCast()
+                                    },
+                                    modifier = Modifier.testTag("cast_button")
+                                )
                                 DropdownMenuItem(
                                     text = { Text("Open network stream") },
                                     leadingIcon = { Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) },
