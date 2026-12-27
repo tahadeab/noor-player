@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.2.0] - 2026-12-27
+
+### Added
+- Real Media3 ExoPlayer video engine with buffering indicator, playback error state, end-of-stream handling and audio-session loudness boost (up to 200%).
+- Picture-in-Picture: manifest support, in-player PiP button and automatic PiP when leaving the app during video playback.
+- Real audio playback engine (`AudioPlaybackHost`) for the Music tab, so music keeps playing while browsing other tabs and seeking works in both mini and full Now Playing views.
+- Full-screen Now Playing with shuffle, repeat (off / all / one), previous/next and seek.
+- All Videos screen: search-driven list, All / Favorites / Continue filters, progress bars, resolution badges and per-item menu (favorite, vault, trim, info, delete).
+- Private Vault screen wired into navigation: unlock with PIN, view hidden media and lock again.
+- Search mode, sort menu (newest, name, size, duration) and overflow actions in the top bar.
+- Six complete Material 3 themes (including true AMOLED, Cyber Cyan, Sunset Gold and Light).
+- Persisted player preferences: theme, decoder and equalizer preset are restored on launch.
+
+### Changed
+- Redesigned player overlay: glass panels, gradient play button, decoder/speed badges, auto-hide controls and lock mode.
+- Redesigned folder grid, video cards, music list and settings screen with consistent cards, spacing and typography.
+- Choosing the decoder now persists; back button saves playback position and closes only the video player (music continues in background).
+- Removed leftover demo strings ("PIN: 1234" hints, "MX Classic Dark") and duplicate PiP/background buttons.
+- Fixed screenshot and Robolectric tests to match the current app name and theme API.
+
 ## [v1.1.0] - 2026-12-27
 
 ### Added

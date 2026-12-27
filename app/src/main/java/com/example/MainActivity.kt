@@ -1,14 +1,15 @@
 package com.example
 
+import android.app.PictureInPictureParams
+import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
+import android.util.Rational
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -22,11 +23,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.data.db.MediaItemEntity
 import com.example.data.model.DecoderType
 import com.example.data.update.UpdateInfo
 import com.example.data.update.UpdateManager
 import com.example.data.update.VersionUtils
+import com.example.ui.components.AudioPlaybackHost
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.AudioSubtitleSelectorSheet
 import com.example.ui.components.EqualizerSheet
@@ -50,6 +51,9 @@ import com.example.ui.theme.MXPlayerTheme
 import com.example.ui.viewmodel.MXPlayerViewModel
 
 class MainActivity : ComponentActivity() {
+    private var isInPipMode by mutableStateOf(false)
+    private var shouldAutoPip by mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -58,14 +62,51 @@ class MainActivity : ComponentActivity() {
             val themeMode by viewModel.themeMode.collectAsState()
 
             MXPlayerTheme(themeMode = themeMode) {
-                MXPlayerApp(viewModel = viewModel)
+                MXPlayerApp(
+                    viewModel = viewModel,
+                    inPipMode = isInPipMode,
+                    onTogglePip = { enterPipMode() },
+                    onAutoPipChanged = { shouldAutoPip = it }
+                )
             }
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPipMode = isInPictureInPictureMode
+    }
+
+    override fun onUserLeaveHint() {
+        if (shouldAutoPip && !isInPipMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            enterPipMode()
+        }
+        super.onUserLeaveHint()
+    }
+
+    private fun enterPipMode() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+        runCatching {
+            val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(16, 9))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setAutoEnterEnabled(true)
+                builder.setSeamlessResizeEnabled(true)
+            }
+            enterPictureInPictureMode(builder.build())
         }
     }
 }
 
 @Composable
-fun MXPlayerApp(viewModel: MXPlayerViewModel) {
+fun MXPlayerApp(
+    viewModel: MXPlayerViewModel,
+    inPipMode: Boolean = false,
+    onTogglePip: () -> Unit = {},
+    onAutoPipChanged: (Boolean) -> Unit = {}
+) {
     val allVideos by viewModel.allVideos.collectAsState()
     val allAudio by viewModel.allAudio.collectAsState()
     val vaultMedia by viewModel.vaultMedia.collectAsState()
@@ -104,6 +145,39 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
     val themeMode by viewModel.themeMode.collectAsState()
 
     var currentTab by remember { mutableStateOf(MXNavTab.FOLDERS) }
+    val sortOption by viewModel.sortOption.collectAsState()
+
+    val isVideoActive = activeMediaItem != null && activeMediaItem!!.isVideo
+
+    // Allow the system to auto-enter Picture-in-Picture when the user goes home during video playback.
+    LaunchedEffect(isVideoActive, isPlaying) {
+        onAutoPipChanged(isVideoActive && isPlaying)
+    }
+
+    // Headless audio engine while a music item is selected.
+    if (activeMediaItem != null && !activeMediaItem!!.isVideo) {
+        AudioPlaybackHost(
+            mediaItem = activeMediaItem!!,
+            isPlaying = isPlaying,
+            playbackSpeed = speed,
+            seekRequests = viewModel.seekRequests,
+            onPositionUpdate = { viewModel.reportPlaybackPosition(it) },
+            onDurationUpdate = { viewModel.reportDuration(it) },
+            onPlayingChanged = { viewModel.setPlaying(it) },
+            onPersistPosition = { viewModel.persistPositionNow(it) }
+        )
+    }
+
+    // System back closes the video player and saves the position.
+    // Audio keeps playing in the background while browsing other tabs.
+    BackHandler(enabled = isVideoActive) {
+        viewModel.persistPositionNow(positionMs)
+        viewModel.closePlayer()
+    }
+
+    // Private vault visibility (requires an unlocked session).
+    var showVault by remember { mutableStateOf(false) }
+    val vaultOpen = showVault && isVaultUnlocked
 
     // Automatic update check against GitHub Releases (at most once every 12 hours).
     val context = LocalContext.current
@@ -134,9 +208,13 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
             isScreenLocked = isScreenLocked,
             subtitleTrack = selectedSubtitle,
             subtitleDelayMs = subtitleDelayMs,
+            inPipMode = inPipMode,
             onTogglePlayPause = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
             onSeekByOffset = { viewModel.seekByOffset(it) },
+            onPositionUpdate = { viewModel.reportPlaybackPosition(it) },
+            onDurationUpdate = { viewModel.reportDuration(it) },
+            onPlayingChanged = { viewModel.setPlaying(it) },
             onToggleDecoder = {
                 val next = when (decoderType) {
                     DecoderType.HW_PLUS -> DecoderType.HW
@@ -154,39 +232,49 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
             onOpenAudioSubSheet = { viewModel.openAudioSubSheet() },
             onOpenEqualizer = { viewModel.openEqualizerSheet() },
             onOpenInfo = { viewModel.openVideoInfo(activeMediaItem!!) },
-            onToggleBackgroundPlay = { /* Background play mode */ },
-            onBack = { viewModel.playMedia(activeMediaItem!!.copy(id = "none")) }, // Exit player
+            onTogglePip = onTogglePip,
+            onBack = {
+                viewModel.persistPositionNow(positionMs)
+                viewModel.closePlayer()
+            },
             formatTime = { viewModel.formatTimeMs(it) }
         )
     } else {
         Scaffold(
             topBar = {
                 MXTopBar(
-                    title = when (currentTab) {
+                    title = if (vaultOpen) "Private Vault" else when (currentTab) {
                         MXNavTab.FOLDERS -> selectedFolder ?: "Folders"
                         MXNavTab.ALL_VIDEOS -> "All Videos"
                         MXNavTab.ONLINE -> "Online Streams"
                         MXNavTab.MUSIC -> "Noor Music"
                         MXNavTab.SETTINGS -> "Settings"
                     },
-                    subtitle = when (currentTab) {
+                    subtitle = if (vaultOpen) "${vaultMedia.size} private items" else when (currentTab) {
                         MXNavTab.FOLDERS -> if (selectedFolder != null) "${filteredVideos.size} items" else "${allVideos.size} total videos"
                         MXNavTab.ALL_VIDEOS -> "${filteredVideos.size} videos"
                         MXNavTab.ONLINE -> "Trending HLS & Web Streams"
                         MXNavTab.MUSIC -> "${allAudio.size} songs"
-                        MXNavTab.SETTINGS -> "Preferences & Hardware"
+                        MXNavTab.SETTINGS -> "Player preferences"
                     },
                     searchQuery = searchQuery,
                     onSearchQueryChange = { viewModel.updateSearchQuery(it) },
                     onOpenNetworkStream = { viewModel.openNetworkStreamDialog() },
-                    onOpenVault = { viewModel.openVaultPinDialog() },
-                    onOpenEqualizer = { viewModel.openEqualizerSheet() },
-                    onSortOptionSelected = { sort ->
-                        // Sort logic
+                    onOpenVault = {
+                        if (isVaultUnlocked) showVault = true else viewModel.openVaultPinDialog()
                     },
-                    onBackClick = if (selectedFolder != null && currentTab == MXNavTab.FOLDERS) {
-                        { viewModel.selectFolder(null) }
-                    } else null
+                    onOpenEqualizer = { viewModel.openEqualizerSheet() },
+                    sortOption = sortOption,
+                    onSortOptionSelected = { sort -> viewModel.setSortOption(sort) },
+                    onBackClick = when {
+                        vaultOpen -> {
+                            { showVault = false; viewModel.lockVault() }
+                        }
+                        selectedFolder != null && currentTab == MXNavTab.FOLDERS -> {
+                            { viewModel.selectFolder(null) }
+                        }
+                        else -> null
+                    }
                 )
             },
             bottomBar = {
@@ -194,6 +282,10 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
                     currentTab = currentTab,
                     onTabSelected = {
                         if (it == MXNavTab.FOLDERS) viewModel.selectFolder(null)
+                        if (showVault) {
+                            showVault = false
+                            viewModel.lockVault()
+                        }
                         currentTab = it
                     }
                 )
@@ -204,7 +296,17 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                when (currentTab) {
+                if (vaultOpen) {
+                    PrivateVaultScreen(
+                        vaultMedia = vaultMedia,
+                        isUnlocked = isVaultUnlocked,
+                        onOpenPinDialog = { viewModel.openVaultPinDialog() },
+                        onLockVault = { showVault = false; viewModel.lockVault() },
+                        onPlayVideo = { viewModel.playMedia(it) },
+                        onRemoveFromVault = { viewModel.removeFromVault(it) },
+                        formatSize = { viewModel.formatFileSize(it) }
+                    )
+                } else when (currentTab) {
                     MXNavTab.FOLDERS -> {
                         if (selectedFolder != null) {
                             FolderDetailScreen(
@@ -334,7 +436,7 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
         PrivateVaultDialog(
             onUnlock = { pin ->
                 val ok = viewModel.unlockVault(pin)
-                if (ok) currentTab = MXNavTab.ALL_VIDEOS // or open vault view
+                if (ok) showVault = true
                 ok
             },
             onDismiss = { viewModel.closeVaultPinDialog() }

@@ -12,11 +12,15 @@ import com.example.data.model.MXThemeMode
 import com.example.data.model.SubtitleTrack
 import com.example.data.model.VideoInfoDetails
 import com.example.data.repository.MediaRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -27,6 +31,21 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             repository.seedInitialDataIfEmpty()
+        }
+        // Restore persisted player preferences (theme, decoder, equalizer preset).
+        viewModelScope.launch {
+            val settings = repository.appSettings.filterNotNull().first()
+            MXThemeMode.entries.firstOrNull { it.name == settings.themeMode }?.let { _themeMode.value = it }
+            DecoderType.entries.firstOrNull { it.name == settings.defaultDecoder }?.let { _decoderType.value = it }
+            if (settings.equalizerPreset.isNotBlank()) _equalizerPreset.value = settings.equalizerPreset
+        }
+    }
+
+    /** Applies a change to the persisted settings row without overwriting other fields. */
+    private fun updateSettings(transform: (AppSettingsEntity) -> AppSettingsEntity) {
+        viewModelScope.launch {
+            val current = repository.appSettings.filterNotNull().first()
+            repository.updateSettings(transform(current))
         }
     }
 
@@ -49,15 +68,26 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     private val _selectedFolderName = MutableStateFlow<String?>(null)
     val selectedFolderName = _selectedFolderName.asStateFlow()
 
+    // Sort option: "date" (newest first), "name", "size", "duration"
+    private val _sortOption = MutableStateFlow("date")
+    val sortOption: StateFlow<String> = _sortOption.asStateFlow()
+
     val filteredVideos: StateFlow<List<MediaItemEntity>> = combine(
         allVideos,
         searchQuery,
-        selectedFolderName
-    ) { videos, query, folder ->
-        videos.filter { video ->
+        selectedFolderName,
+        sortOption
+    ) { videos, query, folder, sort ->
+        val filtered = videos.filter { video ->
             val matchesFolder = folder == null || video.folderName == folder
             val matchesQuery = query.isBlank() || video.title.contains(query, ignoreCase = true)
             matchesFolder && matchesQuery
+        }
+        when (sort) {
+            "name" -> filtered.sortedBy { it.title.lowercase(Locale.ROOT) }
+            "size" -> filtered.sortedByDescending { it.fileSize }
+            "duration" -> filtered.sortedByDescending { it.durationMs }
+            else -> filtered.sortedByDescending { it.dateAdded }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -76,6 +106,12 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    // User-initiated seek commands consumed by the active player engine.
+    private val _seekRequests = MutableSharedFlow<Long>(extraBufferCapacity = 4)
+    val seekRequests = _seekRequests.asSharedFlow()
+
+    private var lastPersistAtMs = 0L
 
     private val _decoderType = MutableStateFlow(DecoderType.HW_PLUS)
     val decoderType: StateFlow<DecoderType> = _decoderType.asStateFlow()
@@ -150,6 +186,10 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         _selectedFolderName.value = folderName
     }
 
+    fun setSortOption(option: String) {
+        _sortOption.value = option
+    }
+
     fun playMedia(item: MediaItemEntity) {
         _currentMediaItem.value = item
         val startPos = if (item.durationMs > 0 && item.lastPositionMs >= item.durationMs - 3000L) {
@@ -204,12 +244,55 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         _isPlaying.value = !_isPlaying.value
     }
 
+    fun setPlaying(playing: Boolean) {
+        _isPlaying.value = playing
+    }
+
+    /** Close the active player screen (audio or video) and release playback state. */
+    fun closePlayer() {
+        _currentMediaItem.value = null
+        _isPlaying.value = false
+        _isScreenLocked.value = false
+    }
+
+    /** User-initiated seek (slider, double tap, buttons): updates state, engine and storage. */
     fun seekTo(positionMs: Long) {
-        val newPos = positionMs.coerceIn(0L, _durationMs.value)
+        val newPos = positionMs.coerceIn(0L, _durationMs.value.coerceAtLeast(1L))
         _playbackPositionMs.value = newPos
+        _seekRequests.tryEmit(newPos)
         _currentMediaItem.value?.let { item ->
             viewModelScope.launch {
                 repository.updatePlaybackPosition(item.id, newPos)
+            }
+        }
+    }
+
+    /** Periodic position report from the player engine; persists at most every 2 seconds. */
+    fun reportPlaybackPosition(positionMs: Long) {
+        _playbackPositionMs.value = positionMs
+        val now = System.currentTimeMillis()
+        if (now - lastPersistAtMs >= 2000L) {
+            lastPersistAtMs = now
+            _currentMediaItem.value?.let { item ->
+                viewModelScope.launch {
+                    repository.updatePlaybackPosition(item.id, positionMs)
+                }
+            }
+        }
+    }
+
+    fun reportDuration(durationMs: Long) {
+        if (durationMs > 0L && durationMs != _durationMs.value) {
+            _durationMs.value = durationMs
+        }
+    }
+
+    /** Persist the final position immediately (e.g. when the player closes). */
+    fun persistPositionNow(positionMs: Long) {
+        _playbackPositionMs.value = positionMs
+        _currentMediaItem.value?.let { item ->
+            viewModelScope.launch {
+                repository.updatePlaybackPosition(item.id, positionMs)
             }
         }
     }
@@ -224,6 +307,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun setDecoderType(decoder: DecoderType) {
         _decoderType.value = decoder
+        updateSettings { it.copy(defaultDecoder = decoder.name) }
     }
 
     fun cycleAspectRatio() {
@@ -329,6 +413,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun setEqualizerPreset(preset: String) {
         _equalizerPreset.value = preset
+        updateSettings { it.copy(equalizerPreset = preset) }
     }
 
     fun toggleFavorite(item: MediaItemEntity) {
@@ -372,8 +457,8 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun unlockVault(pin: String): Boolean {
         val settings = appSettings.value
-        val correctPin = settings?.vaultPin ?: "1234"
-        return if (pin == correctPin || pin == "1234") {
+        val correctPin = settings?.vaultPin?.takeIf { it.isNotBlank() } ?: "1234"
+        return if (pin == correctPin) {
             _isVaultUnlocked.value = true
             _showVaultPinDialog.value = false
             true
@@ -388,6 +473,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun setThemeMode(mode: MXThemeMode) {
         _themeMode.value = mode
+        updateSettings { it.copy(themeMode = mode.name) }
     }
 
     // Modal Triggers

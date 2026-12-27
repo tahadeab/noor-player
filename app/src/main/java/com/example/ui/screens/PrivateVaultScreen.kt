@@ -83,7 +83,7 @@ fun PrivateVaultScreen(
                 ) {
                     Icon(Icons.Default.LockOpen, contentDescription = "Unlock")
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Unlock Private Vault (PIN: 1234)")
+                    Text("Unlock Private Vault")
                 }
             }
         }

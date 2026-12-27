@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
@@ -30,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -40,13 +42,20 @@ import com.example.data.db.MediaItemEntity
 import com.example.ui.theme.MXAmberAccent
 import com.example.ui.theme.MXEmeraldAccent
 import com.example.ui.theme.MXIndigoAccent
-import com.example.ui.theme.MXIndigoPrimary
+import com.example.ui.theme.MXRoseAccent
 
 data class FolderSummary(
     val folderName: String,
     val count: Int,
     val totalSize: Long,
     val latestVideo: MediaItemEntity?
+)
+
+private val folderAccents = listOf(
+    MXIndigoAccent,
+    MXAmberAccent,
+    MXEmeraldAccent,
+    MXRoseAccent
 )
 
 @Composable
@@ -70,16 +79,30 @@ fun LocalFoldersScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Default.FolderOpen,
-                    contentDescription = "No folders",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(64.dp)
-                )
-                Spacer(modifier = Modifier.height(12.dp))
+                Box(
+                    modifier = Modifier
+                        .size(84.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FolderOpen,
+                        contentDescription = "No folders",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(40.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.height(14.dp))
                 Text(
-                    text = "No Video Folders Found",
+                    text = "No video folders found",
                     style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Folders appear here once videos are added.",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -88,7 +111,7 @@ fun LocalFoldersScreen(
     }
 
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 160.dp),
+        columns = GridCells.Adaptive(minSize = 156.dp),
         contentPadding = PaddingValues(12.dp),
         modifier = Modifier
             .fillMaxSize()
@@ -99,22 +122,16 @@ fun LocalFoldersScreen(
                 summary.folderName.contains("Camera", ignoreCase = true) -> MXIndigoAccent
                 summary.folderName.contains("WhatsApp", ignoreCase = true) -> MXAmberAccent
                 summary.folderName.contains("Download", ignoreCase = true) -> MXEmeraldAccent
-                else -> when (index % 3) {
-                    0 -> MXIndigoAccent
-                    1 -> MXAmberAccent
-                    else -> MXEmeraldAccent
-                }
+                else -> folderAccents[index % folderAccents.size]
             }
 
             Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                ),
-                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .padding(6.dp)
                     .fillMaxWidth()
-                    .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
                     .clickable { onFolderClick(summary.folderName) }
                     .testTag("folder_card_${summary.folderName}")
             ) {
@@ -122,9 +139,13 @@ fun LocalFoldersScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentColor.copy(alpha = 0.2f)),
+                                .size(46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(accentColor.copy(alpha = 0.32f), accentColor.copy(alpha = 0.10f))
+                                    )
+                                ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -138,22 +159,22 @@ fun LocalFoldersScreen(
                         Icon(
                             imageVector = Icons.Default.ChevronRight,
                             contentDescription = "Open",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
                         text = summary.folderName,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(

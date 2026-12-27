@@ -56,7 +56,7 @@ data class VideoInfoDetails(
 
 enum class MXThemeMode(val title: String) {
     SOPHISTICATED_DARK("Sophisticated Dark"),
-    CLASSIC_DARK("MX Classic Dark"),
+    CLASSIC_DARK("Classic Dark"),
     AMOLED_BLACK("AMOLED Black"),
     CYBER_BLUE("Cyber Cyan"),
     SUNSET_GOLD("Sunset Gold"),

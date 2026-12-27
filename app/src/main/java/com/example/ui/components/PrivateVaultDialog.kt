@@ -53,7 +53,7 @@ fun PrivateVaultDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "Enter your 4-digit security PIN to access your locked videos (Default PIN: 1234):",
+                    "Enter your 4-digit security PIN to unlock your private videos.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -88,7 +88,7 @@ fun PrivateVaultDialog(
                 onClick = {
                     val success = onUnlock(pinInput)
                     if (!success) {
-                        errorMessage = "Incorrect PIN! Try '1234'"
+                        errorMessage = "Incorrect PIN. Please try again."
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MXBluePrimary),

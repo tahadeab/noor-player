@@ -1,6 +1,6 @@
 # Noor Player — Android Media Player 🎬
 
-> **In 30 seconds:** an offline-first Android media player (Kotlin · Jetpack Compose · Media3/ExoPlayer · Room) with gesture controls, multi-audio, subtitles, a private vault and an equalizer.
+> **In 30 seconds:** an offline-first Android media player (Kotlin · Jetpack Compose · Media3/ExoPlayer · Room) with gesture controls, Picture-in-Picture, a full music player, subtitles, a private vault, an equalizer and automatic in-app updates.
 > **Download:** [latest release APK](https://github.com/tahadeab/noor-player/releases/latest)
 
 [![Release](https://img.shields.io/github/v/release/tahadeab/noor-player?style=flat&logo=github)](https://github.com/tahadeab/noor-player/releases/latest)
@@ -14,37 +14,46 @@
 
 A feature-rich offline-first **Android media player** built with **Kotlin**, **Jetpack Compose**, **Media3 (ExoPlayer)** and **Room**.
 
-It plays local videos and audio, supports network streams, subtitles, gesture controls, a private vault and an audio equalizer — all in a modern Material 3 interface.
+It plays local videos and audio, supports network streams, subtitles, gesture controls, a private vault and an audio equalizer — all in a modern Material 3 interface with six themes.
 
 ---
 
 ## ✨ Features
 
 ### Playback
-- 🎞️ Video playback with **Media3 ExoPlayer** (hardware-accelerated decoders)
-- 🎵 Dedicated audio player screen with **equalizer**
+- 🎞️ Real **Media3 ExoPlayer** video engine with hardware/software decoder badge (HW+ / HW / SW)
+- 📱 **Picture-in-Picture** (manual button + automatic entry when leaving the app during playback)
+- 🎵 Dedicated **Noor Music** player: track list, mini player and full-screen Now Playing with shuffle, repeat and seek
+- 🔁 Playback continues while browsing other tabs
+- ⚡ Playback speed control (0.25×–2×)
 - 🌐 Network streaming via a URL dialog (`NetworkStreamDialog`)
-- 🎚️ Playback speed control (bottom sheet)
-- 🎧 Multi-audio track and subtitle selector
-- 💬 Subtitle rendering overlay
-- ✂️ Built-in video trimmer dialog
-- ℹ️ Video info dialog
+- 💬 Multi-audio and subtitle selector, subtitle delay and local `.srt` loading
+- ✂️ Built-in video trimmer dialog and file info dialog
+- ⏯️ Resume from last position (persisted to Room every 2 seconds and on exit)
 
 ### Gesture controls
-- Brightness, volume and seek gestures with a live **Gesture HUD overlay**
+- Swipe left for brightness, swipe right for volume (0–200% with loudness boost), horizontal swipe to seek, double-tap to skip ±10 s — all with a live **Gesture HUD**
 
 ### Library & organization
-- 📂 Local folders and all-videos screens
-- 🔐 **Private vault** for hidden media
-- 🌐 Online streams list
-- 🧭 Bottom navigation: Videos · Folders · Streams · Vault · Settings
+- 📂 Folder grid with per-folder counts and sizes, plus detailed folder view
+- 🎬 **All Videos** screen with All / Favorites / Continue watching filters
+- 🔎 Instant search and sorting (newest, name, largest file, longest duration)
+- 🔐 **Private vault** with PIN, hidden media and one-tap lock
+- 💜 Favorites, move to vault, trim, file info and delete actions from the overflow menu
+- 🌐 Curated online streams list
+
+### UI / UX
+- 🎨 Six themes: Sophisticated Dark, Classic Dark, AMOLED Black, Cyber Cyan, Sunset Gold, Classic Light
+- ⌨️ Material 3 typography scale and 10-foot-friendly player overlay
+- 🧭 Glass-style player controls with auto-hide, screen lock and aspect-ratio cycling
+- 💾 Theme, decoder and equalizer preset are **persisted** across launches
 
 ### Updates
 - 🔄 **Automatic in-app updates** from GitHub Releases (checked once every 12 hours, and manually via **Settings → Updates**)
-- 🔐 Downloaded APKs are verified against the release's SHA-256 checksum before the system installer opens
+- ✅ Downloaded APKs are verified against the release's SHA-256 checksum before the system installer opens
 
 ### Persistence
-- 💾 **Room** database for media items, vault entries and playback state
+- 🗄️ **Room** database for media items, vault entries, playback progress and app settings
 - 🧩 MVVM architecture with `MXPlayerViewModel`, repository layer and coroutines/Flow
 
 ---
@@ -54,12 +63,11 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 | Layer | Technology |
 |---|---|
 | Language | Kotlin |
-| UI | Jetpack Compose + Material 3, Navigation Compose |
+| UI | Jetpack Compose + Material 3, Material Icons Extended |
 | Media | AndroidX Media3 (ExoPlayer, UI, Common) |
 | Local DB | Room (KSP) |
 | Images | Coil Compose |
-| Networking | Retrofit · OkHttp · Moshi |
-| Optional AI | Firebase AI / Gemini (via `.env`) |
+| Networking | OkHttp (update manager) |
 | Build | Gradle Kotlin DSL, Version Catalog (`gradle/libs.versions.toml`) |
 | Testing | JUnit · Robolectric · Roborazzi · Compose UI Test |
 
@@ -73,12 +81,13 @@ app/src/main/java/com/example/
 ├── data/
 │   ├── db/            # Room database, DAO and entities
 │   ├── model/         # MediaModels
-│   └── repository/    # MediaRepository
-├── ui/
-│   ├── components/    # Player overlays, sheets, dialogs, HUD
-│   ├── screens/       # Video, audio, folders, streams, vault, settings
-│   ├── theme/         # Material 3 colors and typography
-│   └── viewmodel/     # MXPlayerViewModel
+│   ├── repository/    # MediaRepository
+│   └── update/        # UpdateManager, VersionUtils
+└── ui/
+    ├── components/    # Player overlay, HUD, sheets, dialogs, audio host
+    ├── screens/       # Video, audio, folders, streams, vault, settings
+    ├── theme/         # Material 3 colors, themes and typography
+    └── viewmodel/     # MXPlayerViewModel
 ```
 
 ---
@@ -100,26 +109,26 @@ cd noor-player
 
 Or open the project in Android Studio and press **Run**.
 
-### Optional configuration
+### Release build (maintainer)
 
-Copy `.env.example` to `.env` if you want to enable Gemini AI features:
+Push a tag, and the release workflow stamps `versionName` from the tag, builds and signs the APK, and publishes it with a `.sha256` checksum:
 
-```env
-GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+```bash
+git tag v1.2.0
+git push origin v1.2.0
 ```
-
-The key is injected at build time through the Secrets Gradle Plugin and is not committed.
 
 ---
 
-## 📱 Permissions
+## 🔐 Permissions
 
 | Permission | Purpose |
 |---|---|
-| `INTERNET` | Network streaming |
+| `INTERNET` | Network streaming and update checks |
 | `READ_MEDIA_VIDEO` / `READ_MEDIA_AUDIO` | Access local media (Android 13+) |
 | `READ_EXTERNAL_STORAGE` (≤ API 32) | Access local media on older versions |
-| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Background playback |
+| `REQUEST_INSTALL_PACKAGES` | Install downloaded in-app updates |
+| `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reserved for background media playback |
 
 ---
 
