@@ -54,13 +54,14 @@ jobs:
         run: |
           mkdir -p release-assets
           if [ -f app/build/outputs/apk/release/app-release.apk ]; then
-            cp app/build/outputs/apk/release/app-release.apk release-assets/noor-player-release.apk
-            echo "APK_FILE=release-assets/noor-player-release.apk" >> "$GITHUB_ENV"
+            APK_FILE=release-assets/noor-player-release.apk
+            cp app/build/outputs/apk/release/app-release.apk "$APK_FILE"
           else
-            cp app/build/outputs/apk/debug/app-debug.apk release-assets/noor-player-debug.apk
-            echo "APK_FILE=release-assets/noor-player-debug.apk" >> "$GITHUB_ENV"
+            APK_FILE=release-assets/noor-player-debug.apk
+            cp app/build/outputs/apk/debug/app-debug.apk "$APK_FILE"
           fi
           sha256sum "$APK_FILE" > "$APK_FILE.sha256"
+          echo "APK_FILE=$APK_FILE" >> "$GITHUB_ENV"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
