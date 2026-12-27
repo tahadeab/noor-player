@@ -168,7 +168,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
                 name = "English (CC)",
                 language = "en",
                 srtLines = listOf(
-                    com.example.data.model.SrtLine(1000, 4000, "Welcome to MX Player Pro"),
+                    com.example.data.model.SrtLine(1000, 4000, "Welcome to Noor Player"),
                     com.example.data.model.SrtLine(4500, 8000, "Swipe left for Brightness, right for Volume"),
                     com.example.data.model.SrtLine(8500, 14000, "Double-tap left or right to skip 10 seconds"),
                     com.example.data.model.SrtLine(15000, 22000, "HW+ Hardware Accelerated Playback Active")
@@ -179,7 +179,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
                 name = "Spanish (Español)",
                 language = "es",
                 srtLines = listOf(
-                    com.example.data.model.SrtLine(1000, 4000, "Bienvenido a MX Player Pro"),
+                    com.example.data.model.SrtLine(1000, 4000, "Bienvenido a Noor Player"),
                     com.example.data.model.SrtLine(4500, 8000, "Desliza a la izquierda para Brillo, a la derecha para Volumen"),
                     com.example.data.model.SrtLine(8500, 14000, "Toca dos veces para avanzar 10 segundos")
                 )

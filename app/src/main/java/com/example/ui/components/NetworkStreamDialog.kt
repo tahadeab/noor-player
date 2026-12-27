@@ -50,7 +50,7 @@ fun NetworkStreamDialog(
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "Enter an HTTP, HTTPS, RTSP, or HLS (.m3u8) video stream link to stream directly in MX Player:",
+                    "Enter an HTTP, HTTPS, RTSP, or HLS (.m3u8) video stream link to stream directly in Noor Player:",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

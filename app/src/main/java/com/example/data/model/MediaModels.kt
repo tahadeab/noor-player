@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class DecoderType(val displayName: String, val description: String) {
     HW("HW", "Hardware Decoder (Fastest, uses device GPU)"),
-    HW_PLUS("HW+", "HW+ Decoder (MX Player Enhanced Hardware Decoder)"),
+    HW_PLUS("HW+", "HW+ Decoder (Noor Player Enhanced Hardware Decoder)"),
     SW("SW", "Software Decoder (Maximum compatibility for exotic codecs)")
 }
 

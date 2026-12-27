@@ -68,7 +68,7 @@ fun SettingsScreen(
             .padding(16.dp)
             .testTag("settings_screen")
     ) {
-        Text("MX Player Preferences", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text("Noor Player Preferences", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(16.dp))
 
         // Hardware Decoder Section
@@ -187,8 +187,8 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // About MX Player
-        SettingsGroupHeader("About MX Player Pro", Icons.Default.Info)
+        // About Noor Player
+        SettingsGroupHeader("About Noor Player", Icons.Default.Info)
         Card(
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
             shape = RoundedCornerShape(16.dp),
@@ -197,7 +197,7 @@ fun SettingsScreen(
                 .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("MX Player Pro v1.85.0 (ARM64-v8a)", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Noor Player v1.0.0", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Features: HW+ Decoder, Multi-audio & Subtitle sync, Volume Booster, Gesture Controls, Private Vault, Network Streaming.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

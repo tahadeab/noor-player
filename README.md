@@ -1,7 +1,7 @@
 # Noor Player — Android Media Player 🎬
 
 > **In 30 seconds:** an offline-first Android media player (Kotlin · Jetpack Compose · Media3/ExoPlayer · Room) with gesture controls, multi-audio, subtitles, a private vault and an equalizer.
-> **Download:** [latest release APK](https://github.com/tahadeab/noor-player/releases/latest) · **Inspiration:** classic MX Player UX, fully original code and branding (not affiliated with MX Player).
+> **Download:** [latest release APK](https://github.com/tahadeab/noor-player/releases/latest)
 
 [![Release](https://img.shields.io/github/v/release/tahadeab/noor-player?style=flat&logo=github)](https://github.com/tahadeab/noor-player/releases/latest)
 

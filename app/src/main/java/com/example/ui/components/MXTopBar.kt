@@ -55,7 +55,7 @@ import com.example.ui.theme.MXCyanAccent
 
 @Composable
 fun MXTopBar(
-    title: String = "MX PLAYER",
+    title: String = "Noor Player",
     subtitle: String? = null,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,

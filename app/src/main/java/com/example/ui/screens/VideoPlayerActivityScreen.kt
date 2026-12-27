@@ -292,7 +292,7 @@ fun VideoPlayerActivityScreen(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
-                    useController = false // Custom MX Player Compose controls used
+                    useController = false // Custom Noor Player Compose controls used
                     layoutParams = FrameLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
@@ -365,7 +365,7 @@ fun VideoPlayerActivityScreen(
             }
         }
 
-        // MX Player Full Controls Overlay
+        // Noor Player Full Controls Overlay
         VideoPlayerOverlay(
             isVisible = isOverlayVisible,
             title = mediaItem.title,

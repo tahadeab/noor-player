@@ -71,7 +71,7 @@ jobs:
             "## Noor Player $TAG" \
             "Offline-first Android media player (Kotlin · Jetpack Compose · Media3 · Room)." \
             "### Downloads" \
-            "- APK: noor-player-release.apk (signed, when signing secrets are configured) or noor-player-debug.apk. Verify with the matching .sha256 file.")
+            "- APK: noor-player-release.apk (signed release build). Verify with the matching .sha256 file.")
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes "$BODY" --title "Noor Player $TAG"
           else
