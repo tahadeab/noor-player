@@ -326,10 +326,16 @@ fun VideoPlayerActivityScreen(
 
     val resizeMode = when (aspectRatio) {
         AspectRatioType.FIT, AspectRatioType.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FIT
-        AspectRatioType.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
-        AspectRatioType.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_STRETCH
+        // Fill/Zoom crop-to-fill while preserving aspect; Stretch intentionally distorts to fill.
+        AspectRatioType.FILL -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        AspectRatioType.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
         AspectRatioType.CROP -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
         AspectRatioType.RATIO_16_9, AspectRatioType.RATIO_4_3 -> AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH
+    }
+    val forcedAspectRatio = when (aspectRatio) {
+        AspectRatioType.RATIO_16_9 -> 16f / 9f
+        AspectRatioType.RATIO_4_3 -> 4f / 3f
+        else -> 0f // AspectRatioFrameLayout.ASPECT_RATIO_UNSET
     }
 
     Box(
@@ -455,11 +461,8 @@ fun VideoPlayerActivityScreen(
             },
             update = { view ->
                 view.resizeMode = resizeMode
-                when (aspectRatio) {
-                    AspectRatioType.RATIO_16_9 -> view.setAspectRatio(16f / 9f)
-                    AspectRatioType.RATIO_4_3 -> view.setAspectRatio(4f / 3f)
-                    else -> Unit
-                }
+                view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
+                    ?.setAspectRatio(forcedAspectRatio)
             },
             modifier = Modifier.fillMaxSize()
         )
