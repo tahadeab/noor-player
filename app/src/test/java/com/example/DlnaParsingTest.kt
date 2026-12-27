@@ -76,7 +76,7 @@ class DlnaParsingTest {
     fun `extracts browse result and escapes xml`() {
         val soap = """
             <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
-              <s:Body><u:BrowseResponse><Result>&lt;DIDL-Lite&gt;&lt;item id="1"&gt;&lt;dc:title&gt;A&lt;/dc:title&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</Result></u:BrowseResponse></s:Body>
+              <s:Body><u:BrowseResponse xmlns:u="urn:schemas-upnp-org:service:ContentDirectory:1"><Result>&lt;DIDL-Lite&gt;&lt;item id="1"&gt;&lt;dc:title&gt;A&lt;/dc:title&gt;&lt;/item&gt;&lt;/DIDL-Lite&gt;</Result></u:BrowseResponse></s:Body>
             </s:Envelope>
         """.trimIndent()
         val result = DlnaClient.extractElementText(soap, "Result")
