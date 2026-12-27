@@ -39,6 +39,10 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 - 🌐 Online streams list
 - 🧭 Bottom navigation: Videos · Folders · Streams · Vault · Settings
 
+### Updates
+- 🔄 **Automatic in-app updates** from GitHub Releases (checked once every 12 hours, and manually via **Settings → Updates**)
+- 🔐 Downloaded APKs are verified against the release's SHA-256 checksum before the system installer opens
+
 ### Persistence
 - 💾 **Room** database for media items, vault entries and playback state
 - 🧩 MVVM architecture with `MXPlayerViewModel`, repository layer and coroutines/Flow

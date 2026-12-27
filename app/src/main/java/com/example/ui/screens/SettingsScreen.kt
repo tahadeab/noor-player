@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,18 +40,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.BuildConfig
 import com.example.data.model.DecoderType
 import com.example.data.model.MXThemeMode
+import com.example.data.update.UpdateInfo
+import com.example.data.update.UpdateManager
+import com.example.data.update.VersionUtils
+import com.example.ui.components.UpdateAvailableDialog
+import kotlinx.coroutines.launch
 
 @Composable
 fun SettingsScreen(
@@ -60,6 +71,14 @@ fun SettingsScreen(
 ) {
     var isBackgroundAudioDefault by remember { mutableStateOf(false) }
     var isAudioBoostDefault by remember { mutableStateOf(true) }
+
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val updateManager = remember { UpdateManager(context) }
+    var checkingUpdates by remember { mutableStateOf(false) }
+    var updateMessage by remember { mutableStateOf<String?>(null) }
+    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -187,6 +206,76 @@ fun SettingsScreen(
 
         Spacer(modifier = Modifier.height(20.dp))
 
+        // Updates
+        SettingsGroupHeader("Updates", Icons.Default.Refresh)
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+            shape = RoundedCornerShape(16.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    "Installed version: v${BuildConfig.VERSION_NAME}",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    "Updates are published on GitHub Releases and checked automatically.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                updateMessage?.let { msg ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(msg, fontSize = 12.sp, color = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = {
+                            if (checkingUpdates) return@Button
+                            checkingUpdates = true
+                            updateMessage = null
+                            scope.launch {
+                                updateManager.fetchLatestRelease()
+                                    .onSuccess { info ->
+                                        if (info == null) {
+                                            updateMessage = "No published release found yet."
+                                        } else if (VersionUtils.isNewer(info.version, updateManager.currentVersion)) {
+                                            pendingUpdate = info
+                                            updateMessage = "Update available: v${info.version}"
+                                        } else {
+                                            updateMessage = "You are on the latest version."
+                                        }
+                                    }
+                                    .onFailure {
+                                        updateMessage = "Could not check for updates: ${it.message ?: "network error"}"
+                                    }
+                                checkingUpdates = false
+                            }
+                        },
+                        enabled = !checkingUpdates
+                    ) {
+                        Text("Check for updates")
+                    }
+                    if (checkingUpdates) {
+                        Spacer(modifier = Modifier.width(12.dp))
+                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                }
+                pendingUpdate?.let { info ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(onClick = { showUpdateDialog = true }) {
+                        Text("Download & install v${info.version}")
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
         // About Noor Player
         SettingsGroupHeader("About Noor Player", Icons.Default.Info)
         Card(
@@ -197,13 +286,23 @@ fun SettingsScreen(
                 .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(16.dp))
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("Noor Player v1.0.0", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text("Noor Player v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 Spacer(modifier = Modifier.height(4.dp))
                 Text("Features: HW+ Decoder, Multi-audio & Subtitle sync, Volume Booster, Gesture Controls, Private Vault, Network Streaming.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
 
         Spacer(modifier = Modifier.height(30.dp))
+    }
+
+    if (showUpdateDialog) {
+        pendingUpdate?.let { info ->
+            UpdateAvailableDialog(
+                info = info,
+                currentVersion = updateManager.currentVersion,
+                onDismiss = { showUpdateDialog = false }
+            )
+        }
     }
 }
 

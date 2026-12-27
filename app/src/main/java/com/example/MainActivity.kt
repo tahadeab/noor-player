@@ -13,15 +13,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.db.MediaItemEntity
 import com.example.data.model.DecoderType
+import com.example.data.update.UpdateInfo
+import com.example.data.update.UpdateManager
+import com.example.data.update.VersionUtils
+import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.AudioSubtitleSelectorSheet
 import com.example.ui.components.EqualizerSheet
 import com.example.ui.components.PlaybackSpeedSheet
@@ -99,6 +105,21 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
 
     var currentTab by remember { mutableStateOf(MXNavTab.FOLDERS) }
 
+    // Automatic update check against GitHub Releases (at most once every 12 hours).
+    val context = LocalContext.current
+    val updateManager = remember { UpdateManager(context) }
+    var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
+    LaunchedEffect(Unit) {
+        if (UpdateManager.shouldAutoCheck(context)) {
+            updateManager.fetchLatestRelease().onSuccess { info ->
+                UpdateManager.markChecked(context)
+                if (info != null && VersionUtils.isNewer(info.version, updateManager.currentVersion)) {
+                    availableUpdate = info
+                }
+            }
+        }
+    }
+
     // If active MediaItem is set, show Fullscreen Video Player!
     if (activeMediaItem != null && activeMediaItem!!.isVideo) {
         VideoPlayerActivityScreen(
@@ -145,7 +166,7 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
                         MXNavTab.FOLDERS -> selectedFolder ?: "Folders"
                         MXNavTab.ALL_VIDEOS -> "All Videos"
                         MXNavTab.ONLINE -> "Online Streams"
-                        MXNavTab.MUSIC -> "MX Music"
+                        MXNavTab.MUSIC -> "Noor Music"
                         MXNavTab.SETTINGS -> "Settings"
                     },
                     subtitle = when (currentTab) {
@@ -325,6 +346,14 @@ fun MXPlayerApp(viewModel: MXPlayerViewModel) {
             item = showTrimmerDialog!!,
             formatTime = { viewModel.formatTimeMs(it) },
             onDismiss = { viewModel.closeTrimmerDialog() }
+        )
+    }
+
+    availableUpdate?.let { info ->
+        UpdateAvailableDialog(
+            info = info,
+            currentVersion = updateManager.currentVersion,
+            onDismiss = { availableUpdate = null }
         )
     }
 }
