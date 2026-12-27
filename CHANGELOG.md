@@ -4,7 +4,7 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [v1.3.0] - 2026-12-27
 
 ### Added
 - Foreground `PlaybackService` built on Media3 `MediaSessionService` with a single shared ExoPlayer: background audio/video playback, system media notification (play/pause/seek), lockscreen/headset keys and runtime notification permission request on Android 13+.

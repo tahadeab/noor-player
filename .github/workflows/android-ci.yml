@@ -38,6 +38,12 @@ jobs:
           gradle-version: current
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Run unit tests
+        run: >
+          gradle testDebugUnitTest --no-daemon --stacktrace
+          --tests "com.example.DlnaParsingTest"
+          --tests "com.example.data.update.VersionUtilsTest"
+          --tests "com.example.ExampleRobolectricTest"
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
