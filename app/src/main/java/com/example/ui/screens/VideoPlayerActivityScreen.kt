@@ -4,20 +4,11 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioManager
-import android.media.audiofx.LoudnessEnhancer
-import android.net.Uri
-import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -40,15 +31,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -59,13 +47,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.data.db.MediaItemEntity
@@ -78,53 +61,27 @@ import com.example.ui.components.VideoPlayerOverlay
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-/** Owns the LoudnessEnhancer used for the 100–200% volume boost. */
-private class AudioBoostController {
-    private var enhancer: LoudnessEnhancer? = null
-    private var percent: Int = 100
-
-    fun attach(sessionId: Int) {
-        if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == 0) return
-        runCatching {
-            enhancer?.release()
-            enhancer = LoudnessEnhancer(sessionId)
-            apply(percent)
-        }
-    }
-
-    fun setPercent(value: Int) {
-        percent = value
-        runCatching { apply(value) }
-    }
-
-    private fun apply(value: Int) {
-        val e = enhancer ?: return
-        if (value > 100) {
-            e.setTargetGain((value - 100) * 10) // up to +10 dB at 200%
-            e.enabled = true
-        } else {
-            e.enabled = false
-        }
-    }
-
-    fun release() {
-        runCatching { enhancer?.release() }
-        enhancer = null
-    }
-}
-
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
 }
 
+/**
+ * Full-screen video surface. Rendering is driven by the shared [player] owned by
+ * PlaybackService (via MediaController), so playback continues in the media notification /
+ * Picture-in-Picture while this screen is not composed.
+ */
 @OptIn(UnstableApi::class)
 @Composable
 fun VideoPlayerActivityScreen(
     mediaItem: MediaItemEntity,
+    player: Player?,
     isPlaying: Boolean,
+    isBuffering: Boolean,
+    playbackError: String?,
     currentPositionMs: Long,
+    durationMs: Long,
     decoderType: DecoderType,
     aspectRatio: AspectRatioType,
     playbackSpeed: Float,
@@ -137,9 +94,6 @@ fun VideoPlayerActivityScreen(
     onTogglePlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekByOffset: (Long) -> Unit,
-    onPositionUpdate: (Long) -> Unit = {},
-    onDurationUpdate: (Long) -> Unit = {},
-    onPlayingChanged: (Boolean) -> Unit = {},
     onToggleDecoder: () -> Unit,
     onCycleAspectRatio: () -> Unit,
     onSpeedSelected: (Float) -> Unit,
@@ -158,15 +112,13 @@ fun VideoPlayerActivityScreen(
     val activity = remember(context) { context.findActivity() }
     val haptics = LocalHapticFeedback.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
-    val boostController = remember { AudioBoostController() }
+    val safeDurationMs = durationMs.coerceAtLeast(1000L)
 
     var isOverlayVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isScrubbing by remember { mutableStateOf(false) }
-    var isBuffering by remember { mutableStateOf(false) }
-    var playbackError by remember { mutableStateOf<String?>(null) }
 
-    // HUD Temporary State
+    // HUD temporary state
     var hudBrightness by remember { mutableStateOf<Float?>(null) }
     var hudVolume by remember { mutableStateOf<Int?>(null) }
     var hudSeekDiffText by remember { mutableStateOf<String?>(null) }
@@ -180,7 +132,7 @@ fun VideoPlayerActivityScreen(
         isOverlayVisible = true
     }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(mediaItem.id) {
         if (currentPositionMs > 1000L) {
             resumedBannerText = "Resumed from ${formatTime(currentPositionMs)}"
             delay(3200)
@@ -188,72 +140,12 @@ fun VideoPlayerActivityScreen(
         }
     }
 
-    // ExoPlayer Setup — created once per media item
-    val exoPlayer = remember(mediaItem.id) {
-        ExoPlayer.Builder(context)
-            .setHandleAudioBecomingNoisy(true)
-            .build()
-            .apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(C.USAGE_MEDIA)
-                        .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-                        .build(),
-                    true
-                )
-                setMediaItem(MediaItem.fromUri(Uri.parse(mediaItem.uri)))
-                prepare()
-                if (currentPositionMs > 0L) seekTo(currentPositionMs)
-                setPlaybackSpeed(playbackSpeed)
-                playWhenReady = true
-            }
-    }
-
-    // Track playback state, buffering, errors and audio session for the booster
-    DisposableEffect(exoPlayer) {
-        val listener = object : Player.Listener {
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                isBuffering = playbackState == Player.STATE_BUFFERING
-                if (playbackState == Player.STATE_ENDED) {
-                    exoPlayer.seekTo(0L)
-                    onPlayingChanged(false)
-                    isOverlayVisible = true
-                }
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                playbackError = error.localizedMessage ?: "This media could not be played."
-                isBuffering = false
-            }
-
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                boostController.attach(audioSessionId)
-            }
-        }
-        exoPlayer.addListener(listener)
-        boostController.attach(exoPlayer.audioSessionId)
-        onDispose {
-            exoPlayer.removeListener(listener)
-            boostController.release()
-        }
-    }
-
-    // Keep the activity state in sync with user controls
-    LaunchedEffect(playbackSpeed) {
-        exoPlayer.setPlaybackSpeed(playbackSpeed)
-    }
-
+    // System volume (0–100% part). The 100–200% boost is applied by PlaybackService via LoudnessEnhancer.
     LaunchedEffect(volumePercent) {
         val effective = volumePercent.coerceIn(0, 200)
         val maxIndex = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         val systemIndex = ((effective.coerceAtMost(100) / 100f) * maxIndex).roundToInt().coerceIn(0, maxIndex)
         runCatching { audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, systemIndex, 0) }
-        boostController.setPercent(effective)
-        exoPlayer.volume = 1.0f
-    }
-
-    LaunchedEffect(isPlaying) {
-        if (isPlaying) exoPlayer.play() else exoPlayer.pause()
     }
 
     // Apply brightness to the window (and restore on exit)
@@ -283,31 +175,10 @@ fun VideoPlayerActivityScreen(
         onDispose { w?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     }
 
-    // Track playback position
-    var realPosMs by remember { mutableLongStateOf(currentPositionMs) }
-    var durationMs by remember { mutableLongStateOf(if (mediaItem.durationMs > 0) mediaItem.durationMs else 1000L) }
-
-    LaunchedEffect(exoPlayer) {
-        while (true) {
-            if (exoPlayer.isPlaying) {
-                val pos = exoPlayer.currentPosition
-                realPosMs = pos
-                onPositionUpdate(pos)
-                val d = exoPlayer.duration
-                if (d > 0 && d != durationMs) {
-                    durationMs = d
-                    onDurationUpdate(d)
-                }
-            }
-            delay(400)
-        }
-    }
-
-    DisposableEffect(exoPlayer) {
-        onDispose {
-            val finalPos = exoPlayer.currentPosition
-            if (finalPos > 0L) onPositionUpdate(finalPos)
-            exoPlayer.release()
+    // When playback ends, show the controls again.
+    LaunchedEffect(isPlaying, currentPositionMs, safeDurationMs) {
+        if (!isPlaying && safeDurationMs > 0 && currentPositionMs >= safeDurationMs - 500L) {
+            isOverlayVisible = true
         }
     }
 
@@ -322,6 +193,14 @@ fun VideoPlayerActivityScreen(
     // Hide controls when entering Picture-in-Picture
     LaunchedEffect(inPipMode) {
         if (inPipMode) isOverlayVisible = false
+    }
+
+    LaunchedEffect(doubleTapRewind, doubleTapForward) {
+        if (doubleTapRewind || doubleTapForward) {
+            delay(550)
+            doubleTapRewind = false
+            doubleTapForward = false
+        }
     }
 
     val resizeMode = when (aspectRatio) {
@@ -357,11 +236,11 @@ fun VideoPlayerActivityScreen(
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         val screenWidth = size.width
                         if (offset.x < screenWidth / 2) {
-                            val target = (exoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+                            val target = (currentPositionMs - 10_000L).coerceAtLeast(0L)
                             onSeek(target)
                             doubleTapRewind = true
                         } else {
-                            val target = (exoPlayer.currentPosition + 10_000L).coerceAtMost(durationMs)
+                            val target = (currentPositionMs + 10_000L).coerceAtMost(safeDurationMs)
                             onSeek(target)
                             doubleTapForward = true
                         }
@@ -383,7 +262,7 @@ fun VideoPlayerActivityScreen(
                 detectDragGestures(
                     onDragStart = { offset ->
                         initialX = offset.x
-                        dragStartPosMs = exoPlayer.currentPosition
+                        dragStartPosMs = currentPositionMs
                         dragStartBrightness = brightnessPercent
                         dragStartVolume = volumePercent
                         accumulatedDx = 0f
@@ -423,10 +302,10 @@ fun VideoPlayerActivityScreen(
                             }
                             3 -> {
                                 val offsetMs = (accumulatedDx * 140L).toLong()
-                                val target = (dragStartPosMs + offsetMs).coerceIn(0L, durationMs)
+                                val target = (dragStartPosMs + offsetMs).coerceIn(0L, safeDurationMs)
                                 val diffSecs = ((target - dragStartPosMs) / 1000).toInt()
                                 hudSeekDiffText = if (diffSecs >= 0) "+${diffSecs}s" else "${diffSecs}s"
-                                hudSeekTargetTimeText = "[ ${formatTime(target)} / ${formatTime(durationMs)} ]"
+                                hudSeekTargetTimeText = "[ ${formatTime(target)} / ${formatTime(safeDurationMs)} ]"
                                 onSeek(target)
                             }
                         }
@@ -446,11 +325,10 @@ fun VideoPlayerActivityScreen(
                 )
             }
     ) {
-        // Video surface
+        // Video surface bound to the shared service player.
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
-                    player = exoPlayer
                     useController = false
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     layoutParams = FrameLayout.LayoutParams(
@@ -460,6 +338,7 @@ fun VideoPlayerActivityScreen(
                 }
             },
             update = { view ->
+                if (view.player !== player) view.player = player
                 view.resizeMode = resizeMode
                 view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
                     ?.setAspectRatio(forcedAspectRatio)
@@ -469,7 +348,7 @@ fun VideoPlayerActivityScreen(
 
         // Subtitles
         SubtitleViewOverlay(
-            currentPositionMs = realPosMs,
+            currentPositionMs = currentPositionMs,
             subtitleTrack = subtitleTrack,
             delayMs = subtitleDelayMs
         )
@@ -486,7 +365,7 @@ fun VideoPlayerActivityScreen(
 
         // Buffering indicator
         AnimatedVisibility(
-            visible = isBuffering && !inPipMode,
+            visible = isBuffering && playbackError == null && !inPipMode,
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.Center)
@@ -498,7 +377,9 @@ fun VideoPlayerActivityScreen(
                 CircularProgressIndicator(
                     color = Color.White,
                     strokeWidth = 3.dp,
-                    modifier = Modifier.padding(18.dp).size(34.dp)
+                    modifier = Modifier
+                        .padding(18.dp)
+                        .size(34.dp)
                 )
             }
         }
@@ -556,21 +437,13 @@ fun VideoPlayerActivityScreen(
             }
         }
 
-        LaunchedEffect(doubleTapRewind, doubleTapForward) {
-            if (doubleTapRewind || doubleTapForward) {
-                delay(550)
-                doubleTapRewind = false
-                doubleTapForward = false
-            }
-        }
-
         // Full controls overlay
         VideoPlayerOverlay(
             isVisible = isOverlayVisible && !inPipMode,
             title = mediaItem.title,
             isPlaying = isPlaying,
-            currentPositionMs = realPosMs,
-            durationMs = durationMs,
+            currentPositionMs = currentPositionMs,
+            durationMs = safeDurationMs,
             decoderType = decoderType,
             aspectRatio = aspectRatio,
             playbackSpeed = playbackSpeed,
@@ -587,7 +460,7 @@ fun VideoPlayerActivityScreen(
             },
             onSeekByOffset = { offset ->
                 interactionTick++
-                val target = (exoPlayer.currentPosition + offset).coerceIn(0L, durationMs)
+                val target = (currentPositionMs + offset).coerceIn(0L, safeDurationMs)
                 onSeek(target)
             },
             onToggleDecoder = onToggleDecoder,

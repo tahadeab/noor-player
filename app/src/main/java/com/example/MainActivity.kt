@@ -1,6 +1,8 @@
 package com.example
 
+import android.Manifest
 import android.app.PictureInPictureParams
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -9,6 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -27,7 +31,6 @@ import com.example.data.model.DecoderType
 import com.example.data.update.UpdateInfo
 import com.example.data.update.UpdateManager
 import com.example.data.update.VersionUtils
-import com.example.ui.components.AudioPlaybackHost
 import com.example.ui.components.UpdateAvailableDialog
 import com.example.ui.components.AudioSubtitleSelectorSheet
 import com.example.ui.components.EqualizerSheet
@@ -54,8 +57,18 @@ class MainActivity : ComponentActivity() {
     private var isInPipMode by mutableStateOf(false)
     private var shouldAutoPip by mutableStateOf(false)
 
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* granted or not */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Android 13+: the media playback notification needs runtime permission to be visible.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            runCatching { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
         enableEdgeToEdge()
         setContent {
             val viewModel: MXPlayerViewModel = viewModel()
@@ -115,7 +128,10 @@ fun MXPlayerApp(
     val selectedFolder by viewModel.selectedFolderName.collectAsState()
 
     val activeMediaItem by viewModel.currentMediaItem.collectAsState()
+    val controller by viewModel.controller.collectAsState()
     val isPlaying by viewModel.isPlaying.collectAsState()
+    val isBuffering by viewModel.isBuffering.collectAsState()
+    val playbackError by viewModel.playbackError.collectAsState()
     val positionMs by viewModel.playbackPositionMs.collectAsState()
     val durationMs by viewModel.durationMs.collectAsState()
     val speed by viewModel.playbackSpeed.collectAsState()
@@ -154,24 +170,9 @@ fun MXPlayerApp(
         onAutoPipChanged(isVideoActive && isPlaying)
     }
 
-    // Headless audio engine while a music item is selected.
-    if (activeMediaItem != null && !activeMediaItem!!.isVideo) {
-        AudioPlaybackHost(
-            mediaItem = activeMediaItem!!,
-            isPlaying = isPlaying,
-            playbackSpeed = speed,
-            seekRequests = viewModel.seekRequests,
-            onPositionUpdate = { viewModel.reportPlaybackPosition(it) },
-            onDurationUpdate = { viewModel.reportDuration(it) },
-            onPlayingChanged = { viewModel.setPlaying(it) },
-            onPersistPosition = { viewModel.persistPositionNow(it) }
-        )
-    }
-
     // System back closes the video player and saves the position.
-    // Audio keeps playing in the background while browsing other tabs.
+    // Audio keeps playing in the background while browsing other tabs and via the media notification.
     BackHandler(enabled = isVideoActive) {
-        viewModel.persistPositionNow(positionMs)
         viewModel.closePlayer()
     }
 
@@ -198,8 +199,12 @@ fun MXPlayerApp(
     if (activeMediaItem != null && activeMediaItem!!.isVideo) {
         VideoPlayerActivityScreen(
             mediaItem = activeMediaItem!!,
+            player = controller,
             isPlaying = isPlaying,
+            isBuffering = isBuffering,
+            playbackError = playbackError,
             currentPositionMs = positionMs,
+            durationMs = durationMs,
             decoderType = decoderType,
             aspectRatio = aspectRatio,
             playbackSpeed = speed,
@@ -212,9 +217,6 @@ fun MXPlayerApp(
             onTogglePlayPause = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
             onSeekByOffset = { viewModel.seekByOffset(it) },
-            onPositionUpdate = { viewModel.reportPlaybackPosition(it) },
-            onDurationUpdate = { viewModel.reportDuration(it) },
-            onPlayingChanged = { viewModel.setPlaying(it) },
             onToggleDecoder = {
                 val next = when (decoderType) {
                     DecoderType.HW_PLUS -> DecoderType.HW
@@ -233,10 +235,7 @@ fun MXPlayerApp(
             onOpenEqualizer = { viewModel.openEqualizerSheet() },
             onOpenInfo = { viewModel.openVideoInfo(activeMediaItem!!) },
             onTogglePip = onTogglePip,
-            onBack = {
-                viewModel.persistPositionNow(positionMs)
-                viewModel.closePlayer()
-            },
+            onBack = { viewModel.closePlayer() },
             formatTime = { viewModel.formatTimeMs(it) }
         )
     } else {

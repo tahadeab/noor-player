@@ -1,8 +1,17 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.content.ComponentName
+import android.os.Bundle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionToken
 import com.example.data.db.AppSettingsEntity
 import com.example.data.db.MediaItemEntity
 import com.example.data.model.AspectRatioType
@@ -10,13 +19,14 @@ import com.example.data.model.AudioTrackInfo
 import com.example.data.model.DecoderType
 import com.example.data.model.MXThemeMode
 import com.example.data.model.SubtitleTrack
-import com.example.data.model.VideoInfoDetails
 import com.example.data.repository.MediaRepository
-import kotlinx.coroutines.flow.MutableSharedFlow
+import com.example.playback.PlaybackService
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -28,17 +38,87 @@ import java.util.Locale
 class MXPlayerViewModel(application: Application) : AndroidViewModel(application) {
     private val repository = MediaRepository(application)
 
-    init {
-        viewModelScope.launch {
-            repository.seedInitialDataIfEmpty()
+    private data class PendingPlay(val item: MediaItemEntity, val startPosMs: Long)
+
+    // --- MediaSession connection (single playback engine lives in PlaybackService) ---
+    private val _controller = MutableStateFlow<MediaController?>(null)
+    val controller: StateFlow<MediaController?> = _controller.asStateFlow()
+
+    private val _isBuffering = MutableStateFlow(false)
+    val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
+
+    private val _playbackError = MutableStateFlow<String?>(null)
+    val playbackError: StateFlow<String?> = _playbackError.asStateFlow()
+
+    private var controllerFuture: ListenableFuture<MediaController>? = null
+    private var pendingPlay: PendingPlay? = null
+
+    private val controllerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(playing: Boolean) {
+            _isPlaying.value = playing
         }
-        // Restore persisted player preferences (theme, decoder, equalizer preset).
-        viewModelScope.launch {
-            val settings = repository.appSettings.filterNotNull().first()
-            MXThemeMode.entries.firstOrNull { it.name == settings.themeMode }?.let { _themeMode.value = it }
-            DecoderType.entries.firstOrNull { it.name == settings.defaultDecoder }?.let { _decoderType.value = it }
-            if (settings.equalizerPreset.isNotBlank()) _equalizerPreset.value = settings.equalizerPreset
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            _isBuffering.value = playbackState == Player.STATE_BUFFERING
+            if (playbackState == Player.STATE_ENDED) {
+                _isPlaying.value = false
+                _controller.value?.seekTo(0L)
+            }
         }
+
+        override fun onPlayerError(error: PlaybackException) {
+            _playbackError.value = error.localizedMessage ?: "This media could not be played."
+            _isBuffering.value = false
+        }
+    }
+
+    private fun connectToPlaybackService() {
+        val context = getApplication<Application>()
+        val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
+        val future = MediaController.Builder(context, token).buildAsync()
+        controllerFuture = future
+        future.addListener({
+            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+            c.addListener(controllerListener)
+            _controller.value = c
+            // Apply any play request that arrived before the service connected.
+            pendingPlay?.let { pending ->
+                pendingPlay = null
+                startPlaybackOnController(c, pending.item, pending.startPosMs)
+            }
+        }, MoreExecutors.directExecutor())
+    }
+
+    private fun startPlaybackOnController(c: MediaController, item: MediaItemEntity, startPosMs: Long) {
+        _playbackError.value = null
+        _isBuffering.value = true
+        c.setMediaItem(
+            MediaItem.Builder()
+                .setMediaId(item.id)
+                .setUri(item.uri)
+                .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
+                .build()
+        )
+        c.prepare()
+        if (startPosMs > 0L) c.seekTo(startPosMs)
+        c.setPlaybackSpeed(_playbackSpeed.value)
+        applyBoostToController(c, _volumePercent.value)
+        c.play()
+    }
+
+    private fun applyBoostToController(c: MediaController, percent: Int) {
+        runCatching {
+            val args = Bundle().apply { putInt(PlaybackService.KEY_BOOST_PERCENT, percent) }
+            c.sendCustomCommand(SessionCommand(PlaybackService.COMMAND_SET_BOOST, Bundle.EMPTY), args)
+        }
+    }
+
+    override fun onCleared() {
+        _controller.value?.removeListener(controllerListener)
+        _controller.value = null
+        controllerFuture?.let { MediaController.releaseFuture(it) }
+        controllerFuture = null
+        super.onCleared()
     }
 
     /** Applies a change to the persisted settings row without overwriting other fields. */
@@ -106,10 +186,6 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
-
-    // User-initiated seek commands consumed by the active player engine.
-    private val _seekRequests = MutableSharedFlow<Long>(extraBufferCapacity = 4)
-    val seekRequests = _seekRequests.asSharedFlow()
 
     private var lastPersistAtMs = 0L
 
@@ -238,28 +314,64 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         )
         _availableAudioTracks.value = defaultAudio
         _selectedAudioTrack.value = defaultAudio.firstOrNull()
+
+        // Hand the item to the shared playback service.
+        _playbackError.value = null
+        _isBuffering.value = true
+        val c = _controller.value
+        if (c != null) {
+            startPlaybackOnController(c, item, startPos)
+        } else {
+            pendingPlay = PendingPlay(item, startPos)
+        }
     }
 
     fun togglePlayPause() {
+        val c = _controller.value
+        if (c == null) {
+            _isPlaying.value = !_isPlaying.value
+            return
+        }
+        if (c.isPlaying) c.pause() else c.play()
         _isPlaying.value = !_isPlaying.value
     }
 
     fun setPlaying(playing: Boolean) {
+        val c = _controller.value
+        if (c == null) {
+            _isPlaying.value = playing
+            return
+        }
+        if (playing) c.play() else c.pause()
         _isPlaying.value = playing
     }
 
-    /** Close the active player screen (audio or video) and release playback state. */
+    /** Stops playback, saves the final position and closes the active player screen. */
     fun closePlayer() {
+        val c = _controller.value
+        val item = _currentMediaItem.value
+        val pos = c?.currentPosition?.coerceAtLeast(0L) ?: _playbackPositionMs.value
+        if (item != null) {
+            viewModelScope.launch {
+                repository.updatePlaybackPosition(item.id, pos)
+            }
+        }
+        c?.stop()
+        c?.clearMediaItems()
+        pendingPlay = null
         _currentMediaItem.value = null
         _isPlaying.value = false
         _isScreenLocked.value = false
+        _isBuffering.value = false
+        _playbackError.value = null
+        _playbackPositionMs.value = 0L
     }
 
     /** User-initiated seek (slider, double tap, buttons): updates state, engine and storage. */
     fun seekTo(positionMs: Long) {
         val newPos = positionMs.coerceIn(0L, _durationMs.value.coerceAtLeast(1L))
         _playbackPositionMs.value = newPos
-        _seekRequests.tryEmit(newPos)
+        _controller.value?.seekTo(newPos)
         _currentMediaItem.value?.let { item ->
             viewModelScope.launch {
                 repository.updatePlaybackPosition(item.id, newPos)
@@ -267,18 +379,10 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Periodic position report from the player engine; persists at most every 2 seconds. */
+    /** Position report from the UI (e.g. on exit); persists immediately. */
     fun reportPlaybackPosition(positionMs: Long) {
         _playbackPositionMs.value = positionMs
-        val now = System.currentTimeMillis()
-        if (now - lastPersistAtMs >= 2000L) {
-            lastPersistAtMs = now
-            _currentMediaItem.value?.let { item ->
-                viewModelScope.launch {
-                    repository.updatePlaybackPosition(item.id, positionMs)
-                }
-            }
-        }
+        persistPositionNow(positionMs)
     }
 
     fun reportDuration(durationMs: Long) {
@@ -287,13 +391,20 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Persist the final position immediately (e.g. when the player closes). */
+    /** Persist the final position immediately. */
     fun persistPositionNow(positionMs: Long) {
         _playbackPositionMs.value = positionMs
-        _currentMediaItem.value?.let { item ->
-            viewModelScope.launch {
-                repository.updatePlaybackPosition(item.id, positionMs)
-            }
+        val item = _currentMediaItem.value ?: return
+        viewModelScope.launch {
+            repository.updatePlaybackPosition(item.id, positionMs)
+        }
+    }
+
+    private fun persistPositionThrottled(positionMs: Long) {
+        val now = System.currentTimeMillis()
+        if (now - lastPersistAtMs >= 2000L) {
+            lastPersistAtMs = now
+            persistPositionNow(positionMs)
         }
     }
 
@@ -303,6 +414,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun setPlaybackSpeed(speed: Float) {
         _playbackSpeed.value = speed
+        _controller.value?.setPlaybackSpeed(speed)
     }
 
     fun setDecoderType(decoder: DecoderType) {
@@ -324,7 +436,9 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setVolume(volume: Int) {
-        _volumePercent.value = volume.coerceIn(0, 200)
+        val v = volume.coerceIn(0, 200)
+        _volumePercent.value = v
+        _controller.value?.let { applyBoostToController(it, v) }
     }
 
     fun adjustVolumeBy(delta: Int) {
@@ -438,8 +552,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.deleteMedia(item.id)
             if (_currentMediaItem.value?.id == item.id) {
-                _currentMediaItem.value = null
-                _isPlaying.value = false
+                closePlayer()
             }
         }
     }
@@ -519,6 +632,41 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
             gb >= 1.0 -> String.format(Locale.US, "%.2f GB", gb)
             mb >= 1.0 -> String.format(Locale.US, "%.1f MB", mb)
             else -> String.format(Locale.US, "%.1f KB", kb)
+        }
+    }
+
+    // Declared at the bottom so every StateFlow above is initialised before the init block runs.
+    init {
+        viewModelScope.launch {
+            repository.seedInitialDataIfEmpty()
+        }
+        // Restore persisted player preferences (theme, decoder, equalizer preset).
+        viewModelScope.launch {
+            val settings = repository.appSettings.filterNotNull().first()
+            MXThemeMode.entries.firstOrNull { it.name == settings.themeMode }?.let { _themeMode.value = it }
+            DecoderType.entries.firstOrNull { it.name == settings.defaultDecoder }?.let { _decoderType.value = it }
+            if (settings.equalizerPreset.isNotBlank()) _equalizerPreset.value = settings.equalizerPreset
+        }
+        connectToPlaybackService()
+        // Poll the shared player for position/duration while something is playing or paused.
+        viewModelScope.launch {
+            while (true) {
+                val c = _controller.value
+                val item = _currentMediaItem.value
+                if (c != null && item != null) {
+                    val state = c.playbackState
+                    if (state != Player.STATE_IDLE && state != Player.STATE_ENDED) {
+                        val pos = c.currentPosition.coerceAtLeast(0L)
+                        if (kotlin.math.abs(pos - _playbackPositionMs.value) > 50L) {
+                            _playbackPositionMs.value = pos
+                        }
+                        val d = c.duration
+                        if (d > 0L && d != _durationMs.value) _durationMs.value = d
+                        if (c.isPlaying) persistPositionThrottled(pos)
+                    }
+                }
+                delay(400)
+            }
         }
     }
 }
