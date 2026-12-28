@@ -1,21 +1,19 @@
 package com.example.data.model
 
-import androidx.compose.ui.graphics.vector.ImageVector
-
-enum class DecoderType(val displayName: String, val description: String) {
-    HW("HW", "Hardware Decoder (Fastest, uses device GPU)"),
-    HW_PLUS("HW+", "HW+ Decoder (Noor Player Enhanced Hardware Decoder)"),
-    SW("SW", "Software Decoder (Maximum compatibility for exotic codecs)")
+enum class DecoderType(val displayName: String) {
+    HW("HW"),
+    HW_PLUS("HW+"),
+    SW("SW")
 }
 
-enum class AspectRatioType(val displayName: String) {
-    FIT("Fit to Screen"),
-    FILL("Fill Screen"),
-    STRETCH("Stretch"),
-    CROP("Crop"),
-    RATIO_16_9("16 : 9"),
-    RATIO_4_3("4 : 3"),
-    ORIGINAL("100% Original")
+enum class AspectRatioType {
+    FIT,
+    FILL,
+    STRETCH,
+    CROP,
+    RATIO_16_9,
+    RATIO_4_3,
+    ORIGINAL
 }
 
 data class SubtitleTrack(
@@ -41,24 +39,8 @@ data class AudioTrackInfo(
     val bitRate: String = "192 kbps"
 )
 
-data class VideoInfoDetails(
-    val name: String,
-    val path: String,
-    val format: String,
-    val resolution: String,
-    val fps: String,
-    val videoCodec: String,
-    val audioCodec: String,
-    val durationText: String,
-    val sizeText: String,
-    val bitrate: String
-)
-
-enum class MXThemeMode(val title: String) {
-    SOPHISTICATED_DARK("Sophisticated Dark"),
-    CLASSIC_DARK("Classic Dark"),
-    AMOLED_BLACK("AMOLED Black"),
-    CYBER_BLUE("Cyber Cyan"),
-    SUNSET_GOLD("Sunset Gold"),
-    LIGHT_BLUE("Classic Light")
+enum class MXThemeMode {
+    DARK,
+    AMOLED,
+    LIGHT
 }

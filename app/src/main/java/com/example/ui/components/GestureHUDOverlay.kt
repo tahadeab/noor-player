@@ -32,9 +32,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.ui.theme.MXBluePrimary
 import com.example.ui.theme.MXCyanAccent
 import com.example.ui.theme.MXGoldAccent
@@ -70,7 +72,7 @@ fun GestureHUDOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Brightness7,
-                            contentDescription = "Brightness HUD",
+                            contentDescription = stringResource(R.string.hud_brightness),
                             tint = MXGoldAccent,
                             modifier = Modifier.size(28.dp)
                         )
@@ -124,7 +126,7 @@ fun GestureHUDOverlay(
                     ) {
                         Icon(
                             imageVector = Icons.Default.VolumeUp,
-                            contentDescription = "Volume HUD",
+                            contentDescription = stringResource(R.string.hud_volume),
                             tint = if (isBoosted) MXCyanAccent else MXBluePrimary,
                             modifier = Modifier.size(28.dp)
                         )
@@ -146,7 +148,7 @@ fun GestureHUDOverlay(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = if (isBoosted) "BOOST $vol%" else "$vol%",
+                            text = if (isBoosted) stringResource(R.string.hud_boost, vol) else "$vol%",
                             color = if (isBoosted) MXCyanAccent else Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp

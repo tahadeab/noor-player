@@ -1,8 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,12 +17,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,12 +38,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import kotlin.math.roundToInt
+
+@Composable
+private fun speedDescription(speed: Float): String = stringResource(
+    when {
+        speed < 0.5f -> R.string.speed_desc_extreme_slow
+        speed < 1.0f -> R.string.speed_desc_slow
+        speed == 1.0f -> R.string.speed_desc_normal
+        speed <= 1.5f -> R.string.speed_desc_fast
+        else -> R.string.speed_desc_hyper
+    }
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -60,14 +68,15 @@ fun PlaybackSpeedSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
-            // Header Row
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth()
@@ -81,8 +90,8 @@ fun PlaybackSpeedSheet(
                 ) {
                     Icon(
                         imageVector = Icons.Default.Speed,
-                        contentDescription = "Playback Speed",
-                        tint = Color.White
+                        contentDescription = stringResource(R.string.speed_title),
+                        tint = MaterialTheme.colorScheme.onPrimary
                     )
                 }
 
@@ -90,15 +99,15 @@ fun PlaybackSpeedSheet(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Playback Speed & Tempo",
+                        text = stringResource(R.string.speed_title),
                         style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = getSpeedDescription(currentSpeed),
+                        text = speedDescription(currentSpeed),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Medium
                     )
                 }
 
@@ -120,7 +129,6 @@ fun PlaybackSpeedSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Current Speed Highlight Card
             Card(
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
@@ -138,7 +146,7 @@ fun PlaybackSpeedSheet(
                     Text(
                         text = String.format("%.2fx", currentSpeed),
                         fontSize = 36.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.testTag("current_speed_text_display")
                     )
@@ -150,10 +158,16 @@ fun PlaybackSpeedSheet(
                             .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = if (currentSpeed == 1.0f) "Normal" else if (currentSpeed < 1.0f) "Slow Motion" else "Fast Forward",
-                            color = Color.White,
+                            text = stringResource(
+                                when {
+                                    currentSpeed == 1.0f -> R.string.speed_badge_normal
+                                    currentSpeed < 1.0f -> R.string.speed_badge_slow
+                                    else -> R.string.speed_badge_fast
+                                }
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimary,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
@@ -161,10 +175,9 @@ fun PlaybackSpeedSheet(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            // Preset Speed Chips
             Text(
-                text = "Preset Speeds:",
-                fontWeight = FontWeight.Bold,
+                text = stringResource(R.string.speed_presets_label),
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -182,9 +195,13 @@ fun PlaybackSpeedSheet(
                         onClick = { onSpeedSelected(speed) },
                         label = {
                             Text(
-                                text = "${speed}x" + if (speed == 1.0f) " (Normal)" else "",
+                                text = if (speed == 1.0f) {
+                                    "${speed}x (${stringResource(R.string.speed_badge_normal)})"
+                                } else {
+                                    "${speed}x"
+                                },
                                 fontSize = 13.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
@@ -198,10 +215,9 @@ fun PlaybackSpeedSheet(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Fine-Tuning Slider with +/- Buttons
             Text(
-                text = "Fine-Tune Speed Adjustment:",
-                fontWeight = FontWeight.Bold,
+                text = stringResource(R.string.speed_fine_label),
+                fontWeight = FontWeight.SemiBold,
                 fontSize = 14.sp
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -221,13 +237,13 @@ fun PlaybackSpeedSheet(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .testTag("decrement_speed_button")
                 ) {
-                    Icon(Icons.Default.Remove, contentDescription = "Decrease speed")
+                    Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.speed_decrease))
                 }
 
                 Slider(
                     value = currentSpeed.coerceIn(0.25f, 3.0f),
                     onValueChange = {
-                        val rounded = (it * 20).roundToInt() / 20f // 0.05x steps
+                        val rounded = (it * 20).roundToInt() / 20f
                         onSpeedSelected(rounded)
                     },
                     valueRange = 0.25f..3.0f,
@@ -252,37 +268,24 @@ fun PlaybackSpeedSheet(
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .testTag("increment_speed_button")
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = "Increase speed")
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.speed_increase))
                 }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Apply & Close Button
             Button(
                 onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("close_speed_sheet_button")
             ) {
-                Text("Done", fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
 
             Spacer(modifier = Modifier.height(12.dp))
         }
-    }
-}
-
-private fun getSpeedDescription(speed: Float): String {
-    return when {
-        speed < 0.5f -> "Quarter Speed (Extreme Slow Motion)"
-        speed < 1.0f -> "Slow Motion Playback"
-        speed == 1.0f -> "Standard 1.0x Playback Speed"
-        speed <= 1.5f -> "Slightly Accelerated Playback"
-        speed <= 2.0f -> "2.0x Fast Forward"
-        else -> "Hyper Speed Playback"
     }
 }

@@ -18,7 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Folder
@@ -44,10 +44,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.cast.DlnaClient
 import com.example.data.cast.DlnaEntry
 import com.example.data.cast.UpnpDevice
@@ -89,7 +91,7 @@ fun CastSheet(onDismiss: () -> Unit) {
             if (selectedRenderer == null) selectedRenderer = found.firstOrNull { it.isRenderer }
             isDiscovering = false
             if (found.isEmpty()) {
-                statusMessage = "No DLNA devices found. Make sure your TV or media server is on the same Wi-Fi network."
+                statusMessage = context.getString(R.string.cast_no_devices)
             }
         }
     }
@@ -103,7 +105,7 @@ fun CastSheet(onDismiss: () -> Unit) {
             }
             entries = result
             isBrowsing = false
-            if (result.isEmpty()) statusMessage = "This folder is empty or could not be read."
+            if (result.isEmpty()) statusMessage = context.getString(R.string.cast_empty_folder)
         }
     }
 
@@ -132,18 +134,18 @@ fun CastSheet(onDismiss: () -> Unit) {
         val url = entry.url ?: return
         val renderer = selectedRenderer ?: renderers.firstOrNull()
         if (renderer == null) {
-            statusMessage = "Choose a TV / speaker first, then tap the item again."
+            statusMessage = context.getString(R.string.cast_choose_renderer)
             return
         }
         selectedRenderer = renderer
-        statusMessage = "Sending \"${entry.title}\" to ${renderer.name}…"
+        statusMessage = context.getString(R.string.cast_sending, entry.title, renderer.name)
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 DlnaClient.castToRenderer(renderer, url, entry.title, entry.mimeType)
             }
             statusMessage = result.fold(
-                onSuccess = { "Playing on ${renderer.name}" },
-                onFailure = { "Cast failed: ${it.message ?: "unknown error"}" }
+                onSuccess = { context.getString(R.string.cast_success, renderer.name) },
+                onFailure = { context.getString(R.string.cast_failed, it.message ?: context.getString(R.string.cast_unknown_error)) }
             )
         }
     }
@@ -167,7 +169,7 @@ fun CastSheet(onDismiss: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (activeServer != null) {
                     IconButton(onClick = { goBackFolder() }, modifier = Modifier.testTag("cast_back_button")) {
-                        Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                     }
                 } else {
                     Box(
@@ -183,14 +185,14 @@ fun CastSheet(onDismiss: () -> Unit) {
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = activeServer?.name ?: "Cast to device",
+                        text = activeServer?.name ?: stringResource(R.string.cast_title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
-                        text = activeServer?.let { "DLNA media server" } ?: "DLNA / UPnP on your local network",
+                        text = activeServer?.let { stringResource(R.string.cast_server_subtitle) } ?: stringResource(R.string.cast_subtitle),
                         fontSize = 12.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -204,7 +206,7 @@ fun CastSheet(onDismiss: () -> Unit) {
                     enabled = !isDiscovering,
                     modifier = Modifier.testTag("cast_refresh_button")
                 ) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Search again", tint = MaterialTheme.colorScheme.primary)
+                    Icon(Icons.Default.Refresh, contentDescription = stringResource(R.string.cast_refresh), tint = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -231,7 +233,7 @@ fun CastSheet(onDismiss: () -> Unit) {
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text("Searching for DLNA devices…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.cast_searching), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -241,15 +243,15 @@ fun CastSheet(onDismiss: () -> Unit) {
                         .verticalScroll(rememberScrollState())
                 ) {
                     if (renderers.isNotEmpty()) {
-                        SectionLabel("TVs & speakers")
+                        SectionLabel(stringResource(R.string.cast_section_renderers))
                         renderers.forEach { renderer ->
                             val selected = selectedRenderer?.location == renderer.location
                             SelectableRow(
                                 icon = Icons.Default.Tv,
                                 title = renderer.name,
-                                subtitle = "Tap to select as playback device",
+                                subtitle = stringResource(R.string.cast_renderer_desc),
                                 selected = selected,
-                                onClick = { selectedRenderer = renderer; statusMessage = "Playback device: ${renderer.name}" },
+                                onClick = { selectedRenderer = renderer; statusMessage = context.getString(R.string.cast_selected_renderer, renderer.name) },
                                 testTag = "renderer_${renderer.name}"
                             )
                         }
@@ -257,12 +259,12 @@ fun CastSheet(onDismiss: () -> Unit) {
                     }
 
                     if (servers.isNotEmpty()) {
-                        SectionLabel("Media servers")
+                        SectionLabel(stringResource(R.string.cast_section_servers))
                         servers.forEach { server ->
                             SelectableRow(
                                 icon = Icons.Default.Folder,
                                 title = server.name,
-                                subtitle = "Browse videos and audio",
+                                subtitle = stringResource(R.string.cast_server_desc),
                                 selected = false,
                                 showCheck = false,
                                 onClick = { openServer(server) },
@@ -286,13 +288,13 @@ fun CastSheet(onDismiss: () -> Unit) {
                             )
                             Spacer(Modifier.height(10.dp))
                             Text(
-                                "No UPnP/DLNA devices responded",
+                                stringResource(R.string.cast_no_devices_title),
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
-                                "Enable DLNA or screen casting on your TV and connect both devices to the same Wi-Fi, then tap refresh.",
+                                stringResource(R.string.cast_no_devices),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -314,7 +316,7 @@ fun CastSheet(onDismiss: () -> Unit) {
                         Icon(Icons.Default.Tv, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Playing on: ${renderer.name}",
+                            text = stringResource(R.string.cast_playing_on, renderer.name),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -331,7 +333,7 @@ fun CastSheet(onDismiss: () -> Unit) {
                     ) {
                         CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(12.dp))
-                        Text("Loading media…", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(stringResource(R.string.cast_loading), fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
 
@@ -377,7 +379,7 @@ fun CastSheet(onDismiss: () -> Unit) {
                                 )
                                 if (!entry.isContainer) {
                                     Text(
-                                        text = entry.mimeType ?: "Media",
+                                        text = entry.mimeType ?: stringResource(R.string.cast_media),
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -386,7 +388,7 @@ fun CastSheet(onDismiss: () -> Unit) {
                             if (!entry.isContainer) {
                                 Icon(
                                     Icons.Default.Cast,
-                                    contentDescription = "Cast",
+                                    contentDescription = stringResource(R.string.cast_title),
                                     tint = MaterialTheme.colorScheme.primary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -453,7 +455,7 @@ private fun SelectableRow(
             Text(subtitle, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (showCheck && selected) {
-            Icon(Icons.Default.Check, contentDescription = "Selected", tint = MaterialTheme.colorScheme.primary)
+            Icon(Icons.Default.Check, contentDescription = stringResource(R.string.selected), tint = MaterialTheme.colorScheme.primary)
         }
     }
 }

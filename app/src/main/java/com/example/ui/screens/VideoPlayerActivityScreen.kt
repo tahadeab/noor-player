@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -51,6 +52,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.example.R
 import com.example.data.db.MediaItemEntity
 import com.example.data.model.AspectRatioType
 import com.example.data.model.DecoderType
@@ -134,7 +136,7 @@ fun VideoPlayerActivityScreen(
 
     LaunchedEffect(mediaItem.id) {
         if (currentPositionMs > 1000L) {
-            resumedBannerText = "Resumed from ${formatTime(currentPositionMs)}"
+            resumedBannerText = context.getString(R.string.player_resumed_from, formatTime(currentPositionMs))
             delay(3200)
             resumedBannerText = null
         }
@@ -396,7 +398,7 @@ fun VideoPlayerActivityScreen(
                         .padding(24.dp)
                 ) {
                     Text(
-                        text = "Unable to play this media",
+                        text = stringResource(R.string.player_unable_title),
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 17.sp

@@ -9,11 +9,23 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface MediaDao {
-    @Query("SELECT * FROM media_items WHERE isHiddenInVault = 0 AND isVideo = 1 ORDER BY dateAdded DESC")
+    @Query("SELECT * FROM media_items WHERE isHiddenInVault = 0 AND isVideo = 1 AND uri NOT LIKE 'http%' AND uri NOT LIKE 'rtsp%' AND uri NOT LIKE 'rtmp%' ORDER BY dateAdded DESC")
     fun getAllVisibleVideos(): Flow<List<MediaItemEntity>>
 
-    @Query("SELECT * FROM media_items WHERE isHiddenInVault = 0 AND isVideo = 0 ORDER BY title ASC")
+    @Query("SELECT * FROM media_items WHERE isHiddenInVault = 0 AND isVideo = 0 AND uri NOT LIKE 'http%' AND uri NOT LIKE 'rtsp%' ORDER BY title COLLATE NOCASE ASC")
     fun getAllAudioFiles(): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items WHERE isVideo = 1 AND (uri LIKE 'http%' OR uri LIKE 'rtsp%' OR uri LIKE 'rtmp%') ORDER BY dateAdded DESC")
+    fun getNetworkStreams(): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT * FROM media_items")
+    suspend fun getAllMediaOnce(): List<MediaItemEntity>
+
+    @Query(
+        "DELETE FROM media_items WHERE id IN ('vid_1','vid_2','vid_3','vid_4','vid_5','vid_6','vid_vault_1','aud_1','aud_2','aud_3') " +
+            "OR uri LIKE '%gtv-videos-bucket%' OR uri LIKE '%soundhelix.com%'"
+    )
+    suspend fun deleteLegacyDemoData()
 
     @Query("SELECT * FROM media_items WHERE isHiddenInVault = 1 ORDER BY dateAdded DESC")
     fun getVaultMedia(): Flow<List<MediaItemEntity>>

@@ -19,23 +19,26 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ColorLens
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Storage
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,40 +48,67 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.R
 import com.example.data.model.DecoderType
 import com.example.data.model.MXThemeMode
 import com.example.data.update.UpdateInfo
 import com.example.data.update.UpdateManager
 import com.example.data.update.VersionUtils
 import com.example.ui.components.UpdateAvailableDialog
+import com.example.util.AppLocale
 import kotlinx.coroutines.launch
 
 private fun themeSwatch(mode: MXThemeMode): List<Color> = when (mode) {
-    MXThemeMode.SOPHISTICATED_DARK -> listOf(Color(0xFF6D7CFF), Color(0xFF5EEAD4))
-    MXThemeMode.CLASSIC_DARK -> listOf(Color(0xFF60A5FA), Color(0xFF38BDF8))
-    MXThemeMode.AMOLED_BLACK -> listOf(Color(0xFF6D7CFF), Color(0xFF1F1F1F))
-    MXThemeMode.CYBER_BLUE -> listOf(Color(0xFF38BDF8), Color(0xFF22D3EE))
-    MXThemeMode.SUNSET_GOLD -> listOf(Color(0xFFF59E0B), Color(0xFFFB7185))
-    MXThemeMode.LIGHT_BLUE -> listOf(Color(0xFFE0E7FF), Color(0xFF4F46E5))
+    MXThemeMode.DARK -> listOf(Color(0xFF14171D), Color(0xFF8AB4F8))
+    MXThemeMode.AMOLED -> listOf(Color(0xFF000000), Color(0xFF8AB4F8))
+    MXThemeMode.LIGHT -> listOf(Color(0xFFF6F7F9), Color(0xFF2F5E9E))
+}
+
+@Composable
+private fun themeLabel(mode: MXThemeMode): String = when (mode) {
+    MXThemeMode.DARK -> stringResource(R.string.theme_dark)
+    MXThemeMode.AMOLED -> stringResource(R.string.theme_amoled)
+    MXThemeMode.LIGHT -> stringResource(R.string.theme_light)
+}
+
+@Composable
+private fun decoderTitle(decoder: DecoderType): String = when (decoder) {
+    DecoderType.HW_PLUS -> stringResource(R.string.decoder_hw_plus_title)
+    DecoderType.HW -> stringResource(R.string.decoder_hw_title)
+    DecoderType.SW -> stringResource(R.string.decoder_sw_title)
+}
+
+@Composable
+private fun decoderDescription(decoder: DecoderType): String = when (decoder) {
+    DecoderType.HW_PLUS -> stringResource(R.string.decoder_hw_plus_desc)
+    DecoderType.HW -> stringResource(R.string.decoder_hw_desc)
+    DecoderType.SW -> stringResource(R.string.decoder_sw_desc)
 }
 
 @Composable
 fun SettingsScreen(
     currentDecoder: DecoderType,
     currentTheme: MXThemeMode,
+    currentLanguage: String,
     onDecoderChanged: (DecoderType) -> Unit,
     onThemeChanged: (MXThemeMode) -> Unit,
-    onOpenEqualizer: () -> Unit
+    onLanguageChanged: (String) -> Unit,
+    onOpenEqualizer: () -> Unit,
+    hasVideoPermission: Boolean,
+    hasAudioPermission: Boolean,
+    isScanning: Boolean,
+    onRequestPermission: () -> Unit,
+    onRescan: () -> Unit
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -89,70 +119,101 @@ fun SettingsScreen(
     var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
 
+    val noReleaseText = stringResource(R.string.update_none)
+    val latestText = stringResource(R.string.update_latest)
+    val networkErrorText = stringResource(R.string.network_error)
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 12.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .testTag("settings_screen")
     ) {
         // ---------- APPEARANCE ----------
-        SettingsGroupHeader("Appearance", Icons.Default.ColorLens)
+        SettingsGroupHeader(stringResource(R.string.settings_appearance), Icons.Outlined.Palette)
         SettingsCard {
-            Column(modifier = Modifier.padding(10.dp)) {
-                MXThemeMode.entries.chunked(2).forEach { rowThemes ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        rowThemes.forEach { theme ->
-                            val selected = currentTheme == theme
-                            val swatch = themeSwatch(theme)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
+            Column(modifier = Modifier.padding(12.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_theme),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    MXThemeMode.entries.forEach { theme ->
+                        val selected = currentTheme == theme
+                        val swatch = themeSwatch(theme)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (selected) MaterialTheme.colorScheme.primaryContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .clickable { onThemeChanged(theme) }
+                                .padding(horizontal = 10.dp, vertical = 12.dp)
+                                .testTag("settings_theme_${theme.name}")
+                        ) {
+                            Box(
                                 modifier = Modifier
-                                    .weight(1f)
-                                    .padding(4.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
-                                        else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-                                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                        RoundedCornerShape(14.dp)
-                                    )
-                                    .clickable { onThemeChanged(theme) }
-                                    .padding(horizontal = 10.dp, vertical = 12.dp)
-                                    .testTag("settings_theme_${theme.name}")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(Brush.linearGradient(swatch))
-                                        .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = theme.title,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 2,
-                                    lineHeight = 15.sp,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                if (selected) {
-                                    Icon(
-                                        Icons.Default.Check,
-                                        contentDescription = "Selected",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .background(swatch.first())
+                                    .border(2.dp, swatch.last(), CircleShape)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = themeLabel(theme),
+                                fontSize = 12.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+                                else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
+                            )
                         }
-                        if (rowThemes.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Text(
+                    text = stringResource(R.string.settings_language),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    val languages = listOf(
+                        AppLocale.SYSTEM to stringResource(R.string.language_system),
+                        AppLocale.ENGLISH to stringResource(R.string.language_english),
+                        AppLocale.ARABIC to stringResource(R.string.language_arabic)
+                    )
+                    languages.forEach { (code, label) ->
+                        val selected = currentLanguage == code
+                        FilterChip(
+                            selected = selected,
+                            onClick = { if (!selected) onLanguageChanged(code) },
+                            label = { Text(label, fontSize = 12.sp) },
+                            leadingIcon = if (selected) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
+                            } else null,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                            ),
+                            modifier = Modifier.testTag("settings_language_$code")
+                        )
                     }
                 }
             }
@@ -161,23 +222,22 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         // ---------- PLAYBACK ----------
-        SettingsGroupHeader("Decoder & playback", Icons.Default.Memory)
+        SettingsGroupHeader(stringResource(R.string.settings_playback), Icons.Outlined.Memory)
         SettingsCard {
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(8.dp)) {
                 DecoderType.entries.forEach { decoder ->
                     val selected = currentDecoder == decoder
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 3.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(
-                                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+                                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                 else Color.Transparent
                             )
                             .clickable { onDecoderChanged(decoder) }
-                            .padding(vertical = 9.dp, horizontal = 10.dp)
+                            .padding(vertical = 10.dp, horizontal = 10.dp)
                             .testTag("settings_decoder_${decoder.name}")
                     ) {
                         Box(
@@ -185,46 +245,37 @@ fun SettingsScreen(
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(
-                                    when (decoder) {
-                                        DecoderType.HW_PLUS -> MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-                                        DecoderType.HW -> MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
-                                        DecoderType.SW -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
-                                    }
+                                    if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = decoder.displayName,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 11.sp,
-                                color = when (decoder) {
-                                    DecoderType.HW_PLUS -> MaterialTheme.colorScheme.primary
-                                    DecoderType.HW -> MaterialTheme.colorScheme.secondary
-                                    DecoderType.SW -> MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                color = if (selected) MaterialTheme.colorScheme.onPrimary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = when (decoder) {
-                                    DecoderType.HW_PLUS -> "HW+ Enhanced"
-                                    DecoderType.HW -> "Hardware (HW)"
-                                    DecoderType.SW -> "Software (SW)"
-                                },
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
+                                text = decoderTitle(decoder),
+                                fontWeight = FontWeight.Medium,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = decoder.description,
-                                fontSize = 11.sp,
+                                text = decoderDescription(decoder),
+                                fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         if (selected) {
                             Icon(
                                 Icons.Default.Check,
-                                contentDescription = "Selected",
+                                contentDescription = stringResource(R.string.selected),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -237,51 +288,76 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         // ---------- AUDIO ----------
-        SettingsGroupHeader("Audio & gestures", Icons.Default.GraphicEq)
+        SettingsGroupHeader(stringResource(R.string.settings_audio), Icons.Outlined.GraphicEq)
         SettingsCard {
-            Column(modifier = Modifier.padding(10.dp)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .clickable { onOpenEqualizer() }
-                        .padding(vertical = 10.dp, horizontal = 10.dp)
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Equalizer & volume boost", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(
-                            "5-band EQ, presets and up to 200% loudness boost",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Icon(Icons.Default.GraphicEq, contentDescription = "EQ", tint = MaterialTheme.colorScheme.primary)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenEqualizer() }
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.settings_eq_title),
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = stringResource(R.string.settings_eq_desc),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
-
-                Spacer(
-                    Modifier
-                        .padding(horizontal = 10.dp)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                Icon(
+                    Icons.Outlined.GraphicEq,
+                    contentDescription = stringResource(R.string.music_equalizer),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
 
+        Spacer(Modifier.height(18.dp))
+
+        // ---------- LIBRARY ----------
+        SettingsGroupHeader(stringResource(R.string.settings_library), Icons.Outlined.Storage)
+        SettingsCard {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.settings_rescan_desc),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 10.dp, horizontal = 10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Player gestures", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text(
-                            "Swipe left for brightness · right for volume · horizontal to seek · double-tap to skip 10s",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    Button(
+                        onClick = onRescan,
+                        enabled = !isScanning && (hasVideoPermission || hasAudioPermission),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        if (isScanning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.rescanning))
+                        } else {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.rescan))
+                        }
                     }
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+                    if (!hasVideoPermission || !hasAudioPermission) {
+                        TextButton(onClick = onRequestPermission) {
+                            Text(stringResource(R.string.permission_grant))
+                        }
+                    }
                 }
             }
         }
@@ -289,7 +365,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         // ---------- UPDATES ----------
-        SettingsGroupHeader("Updates", Icons.Default.SystemUpdate)
+        SettingsGroupHeader(stringResource(R.string.settings_updates), Icons.Outlined.SystemUpdate)
         SettingsCard {
             Column(modifier = Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -297,21 +373,26 @@ fun SettingsScreen(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)),
+                            .background(MaterialTheme.colorScheme.primaryContainer),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(
+                            Icons.Outlined.SystemUpdate,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Noor Player v${BuildConfig.VERSION_NAME}",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
+                            text = stringResource(R.string.version_label, BuildConfig.VERSION_NAME),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Build ${BuildConfig.VERSION_CODE} · checked automatically from GitHub Releases",
-                            fontSize = 11.sp,
+                            text = stringResource(R.string.build_label, BuildConfig.VERSION_CODE),
+                            fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -319,30 +400,38 @@ fun SettingsScreen(
 
                 updateMessage?.let { msg ->
                     Spacer(Modifier.height(10.dp))
-                    Text(msg, fontSize = 12.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        msg,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
 
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Button(
+                    OutlinedButton(
                         onClick = {
-                            if (checkingUpdates) return@Button
+                            if (checkingUpdates) return@OutlinedButton
                             checkingUpdates = true
                             updateMessage = null
                             scope.launch {
                                 updateManager.fetchLatestRelease()
                                     .onSuccess { info ->
                                         if (info == null) {
-                                            updateMessage = "No published release found yet."
+                                            updateMessage = noReleaseText
                                         } else if (VersionUtils.isNewer(info.version, updateManager.currentVersion)) {
                                             pendingUpdate = info
-                                            updateMessage = "Update available: v${info.version}"
+                                            updateMessage = context.getString(R.string.update_available, info.version)
                                         } else {
-                                            updateMessage = "You're on the latest version."
+                                            updateMessage = latestText
                                         }
                                     }
                                     .onFailure {
-                                        updateMessage = "Couldn't check for updates: ${it.message ?: "network error"}"
+                                        updateMessage = context.getString(
+                                            R.string.update_failed,
+                                            it.message ?: networkErrorText
+                                        )
                                     }
                                 checkingUpdates = false
                             }
@@ -350,7 +439,7 @@ fun SettingsScreen(
                         enabled = !checkingUpdates,
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Check for updates")
+                        Text(stringResource(R.string.check_updates))
                     }
                     if (checkingUpdates) {
                         Spacer(Modifier.width(12.dp))
@@ -363,7 +452,7 @@ fun SettingsScreen(
                         onClick = { showUpdateDialog = true },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Text("Download & install v${info.version}")
+                        Text(stringResource(R.string.download_install, info.version))
                     }
                 }
             }
@@ -372,18 +461,18 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         // ---------- ABOUT ----------
-        SettingsGroupHeader("About", Icons.Default.Info)
+        SettingsGroupHeader(stringResource(R.string.settings_about), Icons.Outlined.Info)
         SettingsCard {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
-                    "Noor Player",
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp
+                    text = stringResource(R.string.app_name),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "Offline-first Android media player built with Kotlin, Jetpack Compose, Media3 and Room. " +
-                        "Hardware decoding, gesture controls, private vault, equalizer, Picture-in-Picture and in-app updates.",
+                    text = stringResource(R.string.about_desc),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -397,9 +486,9 @@ fun SettingsScreen(
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Releases", fontSize = 13.sp)
+                        Text(stringResource(R.string.about_releases), fontSize = 13.sp)
                     }
                     OutlinedButton(
                         onClick = {
@@ -409,9 +498,9 @@ fun SettingsScreen(
                         },
                         shape = RoundedCornerShape(12.dp)
                     ) {
-                        Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Outlined.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Source", fontSize = 13.sp)
+                        Text(stringResource(R.string.about_source), fontSize = 13.sp)
                     }
                 }
             }
@@ -433,12 +522,10 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsCard(content: @Composable () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        shape = RoundedCornerShape(20.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         content()
     }
@@ -450,11 +537,16 @@ private fun SettingsGroupHeader(title: String, icon: ImageVector) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp, top = 2.dp)
     ) {
-        Icon(icon, contentDescription = title, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        Icon(
+            icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp)
+        )
         Spacer(Modifier.width(8.dp))
         Text(
             text = title,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.onSurface
         )

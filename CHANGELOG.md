@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.4.0] - 2026-12-28
+
+### Added
+- Real on-device media library: MediaStore scanning of the device's videos and music with runtime storage permission prompt (Android 13+ granular video/audio permissions) and a rescan action.
+- Full English and Arabic localization with RTL layout support and an in-app language selector (System default, English, العربية) applied instantly by recreating the activity.
+- Saved network streams: every stream you open is stored and listed in the Streams tab, with validation and removal.
+
+### Changed
+- Complete visual overhaul: six neon themes collapsed into three calm neutral themes (Dark, AMOLED Black, Light) with a single soft accent, refreshed icons, calmer typography and consistent cards.
+- New clean app icon matching the calm palette.
+- Screen structure and navigation cleaned up: consistent top bar with search/sort/overflow, folder detail uses the shared video list, updated Settings layout with grouped cards.
+- Equalizer sheet now controls the real audio session (enable/bypass, 5 bands and presets) and no longer shows simulated bass boost or 3D sliders.
+- System Back now navigates inside the app (player -> vault -> search -> folder -> home tab) before exiting.
+- File info dialog shows only real metadata from the stored item.
+
+### Removed
+- All built-in demo/sample media, sample network streams, banner image and the non-functional video trimmer dialog.
+- Fake subtitle/audio track entries injected for local media.
+
 ## [v1.3.0] - 2026-12-27
 
 ### Added

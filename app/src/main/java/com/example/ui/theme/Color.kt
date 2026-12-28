@@ -2,56 +2,51 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Brand accents (shared across themes)
-val MXIndigoPrimary = Color(0xFF6D7CFF)
-val MXIndigoPrimaryVariant = Color(0xFF5563F2)
-val MXIndigoAccent = Color(0xFFA5B4FC)
-val MXAmberAccent = Color(0xFFFBBF24)
-val MXEmeraldAccent = Color(0xFF34D399)
-val MXRoseAccent = Color(0xFFFB7185)
+// Calm neutral design tokens: one soft accent, quiet surfaces, no neon gradients.
+val MXIndigoPrimary = Color(0xFF8AB4F8)
+val MXIndigoPrimaryVariant = Color(0xFF6E9BE8)
+val MXIndigoAccent = Color(0xFF8AB4F8)
+val MXAmberAccent = Color(0xFFD8B47C)
+val MXEmeraldAccent = Color(0xFF8FBFB2)
+val MXRoseAccent = Color(0xFFE29A9A)
 
-// Sophisticated Dark Palette (default)
-val MXSophisticatedBackground = Color(0xFF0A0C11)
-val MXSophisticatedSurface = Color(0xFF11141C)
-val MXSophisticatedSurfaceVariant = Color(0xFF1A1F2B)
-val MXSophisticatedCardBg = Color(0x0DFFFFFF) // subtle bg-white/5
-val MXSophisticatedBorder = Color(0x1FFFFFFF) // subtle border-white/12
+val MXSophisticatedBackground = Color(0xFF0E1014)
+val MXSophisticatedSurface = Color(0xFF14171D)
+val MXSophisticatedSurfaceVariant = Color(0xFF1A1F27)
+val MXSophisticatedCardBg = Color(0xFF171B22)
+val MXSophisticatedBorder = Color(0xFF2A313C)
 
-// Legacy aliases used by components
-val MXDarkBackground = Color(0xFF0A0C11)
-val MXDarkSurface = Color(0xFF11141C)
-val MXDarkSurfaceVariant = Color(0xFF1A1F2B)
-val MXBluePrimary = Color(0xFF6D7CFF)
-val MXBluePrimaryVariant = Color(0xFF5563F2)
-val MXCyanAccent = Color(0xFF5EEAD4)
-val MXGoldAccent = Color(0xFFFBBF24)
-val MXGreenAccent = Color(0xFF34D399)
+// Legacy aliases kept so older components keep compiling against the same tokens.
+val MXDarkBackground = MXSophisticatedBackground
+val MXDarkSurface = MXSophisticatedSurface
+val MXDarkSurfaceVariant = MXSophisticatedSurfaceVariant
+val MXBluePrimary = MXIndigoPrimary
+val MXBluePrimaryVariant = MXIndigoPrimaryVariant
+val MXCyanAccent = MXEmeraldAccent
+val MXGoldAccent = MXAmberAccent
+val MXGreenAccent = MXEmeraldAccent
 
-val MXTextPrimary = Color(0xFFF8FAFC)
-val MXTextSecondary = Color(0xFF9AA4B8)
-val MXTextMuted = Color(0xFF64748B)
+val MXTextPrimary = Color(0xFFE6E9EF)
+val MXTextSecondary = Color(0xFF9AA4B2)
+val MXTextMuted = Color(0xFF6F7A8A)
 
-// Cyber Blue Palette
-val MXCyberBackground = Color(0xFF050B16)
-val MXCyberSurface = Color(0xFF0A1526)
-val MXCyberSurfaceVariant = Color(0xFF10233D)
-val MXCyberPrimary = Color(0xFF38BDF8)
-val MXCyberSecondary = Color(0xFF22D3EE)
+val MXCyberBackground = Color(0xFF0B0F16)
+val MXCyberSurface = Color(0xFF111722)
+val MXCyberSurfaceVariant = Color(0xFF182130)
+val MXCyberPrimary = MXIndigoPrimary
+val MXCyberSecondary = MXEmeraldAccent
 
-// Sunset Gold Palette
-val MXSunsetBackground = Color(0xFF120C08)
-val MXSunsetSurface = Color(0xFF1B120C)
-val MXSunsetSurfaceVariant = Color(0xFF2A1B11)
-val MXSunsetPrimary = Color(0xFFF59E0B)
+val MXSunsetBackground = Color(0xFF12100D)
+val MXSunsetSurface = Color(0xFF1A1713)
+val MXSunsetSurfaceVariant = Color(0xFF24201A)
+val MXSunsetPrimary = MXAmberAccent
 
-// AMOLED Black Palette
 val MXAmoledBackground = Color(0xFF000000)
-val MXAmoledSurface = Color(0xFF0B0B0D)
-val MXAmoledSurfaceVariant = Color(0xFF16161A)
+val MXAmoledSurface = Color(0xFF0A0B0D)
+val MXAmoledSurfaceVariant = Color(0xFF14161A)
 
-// Light Theme Palette
-val MXLightBackground = Color(0xFFF4F6FB)
+val MXLightBackground = Color(0xFFF6F7F9)
 val MXLightSurface = Color(0xFFFFFFFF)
-val MXLightSurfaceVariant = Color(0xFFE8ECF5)
-val MXLightTextPrimary = Color(0xFF0F172A)
-val MXLightTextSecondary = Color(0xFF4B5563)
+val MXLightSurfaceVariant = Color(0xFFF0F2F5)
+val MXLightTextPrimary = Color(0xFF1A1D22)
+val MXLightTextSecondary = Color(0xFF5B6472)

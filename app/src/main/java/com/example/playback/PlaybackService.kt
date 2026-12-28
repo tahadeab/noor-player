@@ -1,6 +1,7 @@
 package com.example.playback
 
 import android.content.Intent
+import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Bundle
 import androidx.annotation.OptIn
@@ -15,6 +16,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlin.math.roundToInt
 
 /**
  * Foreground media playback host.
@@ -32,7 +34,10 @@ class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
     private var enhancer: LoudnessEnhancer? = null
+    private var equalizer: Equalizer? = null
     private var boostPercent: Int = 100
+    private var eqEnabled: Boolean = true
+    private var eqGainsDb: FloatArray = FloatArray(5)
 
     override fun onCreate() {
         super.onCreate()
@@ -48,8 +53,12 @@ class PlaybackService : MediaSessionService() {
             .build()
 
         player.addListener(object : Player.Listener {
-            override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                attachEnhancer(audioSessionId)
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                attachEnhancerIfNeeded(player)
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                attachEnhancerIfNeeded(player)
             }
         })
 
@@ -62,6 +71,7 @@ class PlaybackService : MediaSessionService() {
                     val sessionCommands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
                         .buildUpon()
                         .add(SessionCommand(COMMAND_SET_BOOST, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_EQ, Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
@@ -78,19 +88,64 @@ class PlaybackService : MediaSessionService() {
                         setBoost(args.getInt(KEY_BOOST_PERCENT, 100))
                         return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                     }
+                    if (customCommand.customAction == COMMAND_SET_EQ) {
+                        setEq(
+                            args.getBoolean(KEY_EQ_ENABLED, true),
+                            args.getFloatArray(KEY_EQ_GAINS) ?: FloatArray(5)
+                        )
+                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                    }
                     return super.onCustomCommand(session, controller, customCommand, args)
                 }
             })
             .build()
     }
 
+    private var attachedSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+
+    private fun attachEnhancerIfNeeded(player: ExoPlayer) {
+        val sessionId = player.audioSessionId
+        attachEnhancer(sessionId)
+    }
+
     private fun attachEnhancer(sessionId: Int) {
         if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == 0) return
+        if (sessionId == attachedSessionId && (enhancer != null || equalizer != null)) return
+        attachedSessionId = sessionId
         runCatching {
             enhancer?.release()
             enhancer = LoudnessEnhancer(sessionId)
             applyBoost(boostPercent)
         }
+        runCatching {
+            equalizer?.release()
+            equalizer = Equalizer(0, sessionId)
+            applyEq()
+        }
+    }
+
+    private fun setEq(enabled: Boolean, gainsDb: FloatArray) {
+        eqEnabled = enabled
+        eqGainsDb = if (gainsDb.size == 5) gainsDb.copyOf() else FloatArray(5)
+        runCatching { applyEq() }
+    }
+
+    private fun applyEq() {
+        val eq = equalizer ?: return
+        val range = eq.bandLevelRange // [minMillibels, maxMillibels]
+        val minMb = range.getOrNull(0) ?: -1500
+        val maxMb = range.getOrNull(1) ?: 1500
+        val count = eq.numberOfBands.toInt()
+        if (count > 0) {
+            for (band in 0 until count) {
+                val uiIndex = (band * 4.0 / (count - 1).coerceAtLeast(1)).roundToInt().coerceIn(0, 4)
+                val gainMb = (eqGainsDb[uiIndex] * 100f).roundToInt()
+                    .coerceIn(minMb.toInt(), maxMb.toInt())
+                    .toShort()
+                runCatching { eq.setBandLevel(band.toShort(), gainMb) }
+            }
+        }
+        eq.enabled = eqEnabled
     }
 
     private fun setBoost(percent: Int) {
@@ -119,8 +174,11 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        attachedSessionId = C.AUDIO_SESSION_ID_UNSET
         runCatching { enhancer?.release() }
         enhancer = null
+        runCatching { equalizer?.release() }
+        equalizer = null
         mediaSession?.run {
             player.release()
             release()
@@ -132,5 +190,8 @@ class PlaybackService : MediaSessionService() {
     companion object {
         const val COMMAND_SET_BOOST = "com.tahadeab.noorplayer.SET_BOOST"
         const val KEY_BOOST_PERCENT = "percent"
+        const val COMMAND_SET_EQ = "com.tahadeab.noorplayer.SET_EQ"
+        const val KEY_EQ_ENABLED = "enabled"
+        const val KEY_EQ_GAINS = "gains"
     }
 }

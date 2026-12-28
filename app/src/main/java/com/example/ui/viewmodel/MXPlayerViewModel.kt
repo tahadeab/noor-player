@@ -1,7 +1,11 @@
 package com.example.ui.viewmodel
 
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -23,6 +27,7 @@ import com.example.data.repository.MediaRepository
 import com.example.playback.PlaybackService
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.MoreExecutors
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -33,6 +38,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class MXPlayerViewModel(application: Application) : AndroidViewModel(application) {
@@ -67,7 +73,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
 
         override fun onPlayerError(error: PlaybackException) {
-            _playbackError.value = error.localizedMessage ?: "This media could not be played."
+            _playbackError.value = error.localizedMessage ?: getApplication<Application>().getString(com.example.R.string.player_playback_error_default)
             _isBuffering.value = false
         }
     }
@@ -81,6 +87,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             c.addListener(controllerListener)
             _controller.value = c
+            applyEqToController(c)
             // Apply any play request that arrived before the service connected.
             pendingPlay?.let { pending ->
                 pendingPlay = null
@@ -103,6 +110,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         if (startPosMs > 0L) c.seekTo(startPosMs)
         c.setPlaybackSpeed(_playbackSpeed.value)
         applyBoostToController(c, _volumePercent.value)
+        applyEqToController(c)
         c.play()
     }
 
@@ -111,6 +119,23 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
             val args = Bundle().apply { putInt(PlaybackService.KEY_BOOST_PERCENT, percent) }
             c.sendCustomCommand(SessionCommand(PlaybackService.COMMAND_SET_BOOST, Bundle.EMPTY), args)
         }
+    }
+
+    private fun applyEqToController(c: MediaController) {
+        runCatching {
+            val args = Bundle().apply {
+                putBoolean(PlaybackService.KEY_EQ_ENABLED, _equalizerEnabled.value)
+                putFloatArray(PlaybackService.KEY_EQ_GAINS, _equalizerGainsDb.value)
+            }
+            c.sendCustomCommand(SessionCommand(PlaybackService.COMMAND_SET_EQ, Bundle.EMPTY), args)
+        }
+    }
+
+    /** Applies real equalizer band gains (dB, 5 bands) to the active audio session. */
+    fun setEqualizer(enabled: Boolean, gainsDb: FloatArray) {
+        _equalizerEnabled.value = enabled
+        _equalizerGainsDb.value = if (gainsDb.size == 5) gainsDb.copyOf() else FloatArray(5)
+        _controller.value?.let { applyEqToController(it) }
     }
 
     override fun onCleared() {
@@ -137,6 +162,18 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     val vaultMedia: StateFlow<List<MediaItemEntity>> = repository.vaultMedia
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val networkStreams: StateFlow<List<MediaItemEntity>> = repository.networkStreams
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    private val _isScanning = MutableStateFlow(false)
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
+
+    private val _hasVideoPermission = MutableStateFlow(false)
+    val hasVideoPermission: StateFlow<Boolean> = _hasVideoPermission.asStateFlow()
+
+    private val _hasAudioPermission = MutableStateFlow(false)
+    val hasAudioPermission: StateFlow<Boolean> = _hasAudioPermission.asStateFlow()
 
     val appSettings: StateFlow<AppSettingsEntity?> = repository.appSettings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -222,8 +259,14 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     val selectedAudioTrack: StateFlow<AudioTrackInfo?> = _selectedAudioTrack.asStateFlow()
 
     // Equalizer & Vault
-    private val _equalizerPreset = MutableStateFlow("Normal")
+    private val _equalizerPreset = MutableStateFlow("Flat")
     val equalizerPreset: StateFlow<String> = _equalizerPreset.asStateFlow()
+
+    private val _equalizerEnabled = MutableStateFlow(true)
+    val equalizerEnabled: StateFlow<Boolean> = _equalizerEnabled.asStateFlow()
+
+    private val _equalizerGainsDb = MutableStateFlow(FloatArray(5))
+    val equalizerGainsDb: StateFlow<FloatArray> = _equalizerGainsDb.asStateFlow()
 
     private val _isVaultUnlocked = MutableStateFlow(false)
     val isVaultUnlocked: StateFlow<Boolean> = _isVaultUnlocked.asStateFlow()
@@ -247,11 +290,8 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     private val _showVaultPinDialog = MutableStateFlow(false)
     val showVaultPinDialog: StateFlow<Boolean> = _showVaultPinDialog.asStateFlow()
 
-    private val _showTrimmerDialog = MutableStateFlow<MediaItemEntity?>(null)
-    val showTrimmerDialog: StateFlow<MediaItemEntity?> = _showTrimmerDialog.asStateFlow()
-
     // Theme Mode
-    private val _themeMode = MutableStateFlow(MXThemeMode.SOPHISTICATED_DARK)
+    private val _themeMode = MutableStateFlow(MXThemeMode.DARK)
     val themeMode: StateFlow<MXThemeMode> = _themeMode.asStateFlow()
 
     fun updateSearchQuery(query: String) {
@@ -277,43 +317,11 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         _isPlaying.value = true
         _durationMs.value = if (item.durationMs > 0) item.durationMs else 1000L
 
-        // Setup mock multi-subtitles and multi-audio for rich demo experience
-        val defaultSubs = listOf(
-            SubtitleTrack(
-                id = "sub_en",
-                name = "English (CC)",
-                language = "en",
-                srtLines = listOf(
-                    com.example.data.model.SrtLine(1000, 4000, "Welcome to Noor Player"),
-                    com.example.data.model.SrtLine(4500, 8000, "Swipe left for Brightness, right for Volume"),
-                    com.example.data.model.SrtLine(8500, 14000, "Double-tap left or right to skip 10 seconds"),
-                    com.example.data.model.SrtLine(15000, 22000, "HW+ Hardware Accelerated Playback Active")
-                )
-            ),
-            SubtitleTrack(
-                id = "sub_es",
-                name = "Spanish (Español)",
-                language = "es",
-                srtLines = listOf(
-                    com.example.data.model.SrtLine(1000, 4000, "Bienvenido a Noor Player"),
-                    com.example.data.model.SrtLine(4500, 8000, "Desliza a la izquierda para Brillo, a la derecha para Volumen"),
-                    com.example.data.model.SrtLine(8500, 14000, "Toca dos veces para avanzar 10 segundos")
-                )
-            )
-        )
-        _availableSubtitles.value = defaultSubs
-        _selectedSubtitle.value = defaultSubs.firstOrNull()
-
-        val defaultAudio = listOf(
-            AudioTrackInfo("aud_1", "English (Original)", "en", "Surround 5.1", "384 kbps"),
-            AudioTrackInfo("aud_2", "Hindi (Dubbed)", "hi", "Stereo 2.0", "192 kbps"),
-            AudioTrackInfo("aud_3", "Spanish (Español)", "es", "Stereo 2.0", "192 kbps"),
-            AudioTrackInfo("aud_4", "Japanese (日本語)", "ja", "Surround 5.1", "384 kbps"),
-            AudioTrackInfo("aud_5", "French (Français)", "fr", "Stereo 2.0", "192 kbps"),
-            AudioTrackInfo("aud_6", "German (Deutsch)", "de", "Stereo 2.0", "192 kbps")
-        )
-        _availableAudioTracks.value = defaultAudio
-        _selectedAudioTrack.value = defaultAudio.firstOrNull()
+        // Real media has no fabricated subtitle or audio tracks.
+        _availableSubtitles.value = emptyList()
+        _selectedSubtitle.value = null
+        _availableAudioTracks.value = emptyList()
+        _selectedAudioTrack.value = null
 
         // Hand the item to the shared playback service.
         _playbackError.value = null
@@ -463,16 +471,13 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun loadLocalSrtFile(fileName: String, srtContent: String) {
         val lines = parseSrtContent(srtContent)
-        val finalLines = if (lines.isNotEmpty()) lines else listOf(
-            com.example.data.model.SrtLine(0, 5000, "Loaded: $fileName"),
-            com.example.data.model.SrtLine(5000, 15000, "Local subtitle track active")
-        )
+        if (lines.isEmpty()) return
         val track = SubtitleTrack(
             id = "local_${System.currentTimeMillis()}",
-            name = "Local: $fileName",
-            language = "Local SRT",
+            name = fileName,
+            language = "SRT",
             isExternal = true,
-            srtLines = finalLines
+            srtLines = lines
         )
         _availableSubtitles.value = _availableSubtitles.value + track
         _selectedSubtitle.value = track
@@ -481,7 +486,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     private fun parseSrtContent(content: String): List<com.example.data.model.SrtLine> {
         val result = mutableListOf<com.example.data.model.SrtLine>()
         try {
-            val blocks = content.split("\n\r\n", "\n\n")
+            val blocks = content.replace("\r\n", "\n").split(Regex("\\n\\s*\\n"))
             for (block in blocks) {
                 val parts = block.trim().split("\n").map { it.trim() }.filter { it.isNotEmpty() }
                 if (parts.size >= 3) {
@@ -557,10 +562,16 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun playNetworkStream(url: String, title: String = "Network Stream") {
+    fun removeSavedStream(item: MediaItemEntity) {
+        viewModelScope.launch {
+            repository.deleteMedia(item.id)
+        }
+    }
+
+    fun playNetworkStream(url: String, title: String = "") {
         viewModelScope.launch {
             val newItem = repository.addNewMediaStream(
-                title = if (title.isBlank()) "Live Stream" else title,
+                title = title.ifBlank { getApplication<Application>().getString(com.example.R.string.network_stream) },
                 streamUrl = url
             )
             playMedia(newItem)
@@ -608,9 +619,6 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     fun openVaultPinDialog() { _showVaultPinDialog.value = true }
     fun closeVaultPinDialog() { _showVaultPinDialog.value = false }
 
-    fun openTrimmerDialog(item: MediaItemEntity) { _showTrimmerDialog.value = item }
-    fun closeTrimmerDialog() { _showTrimmerDialog.value = null }
-
     fun formatTimeMs(ms: Long): String {
         val totalSecs = (ms / 1000).toInt()
         val hours = totalSecs / 3600
@@ -624,7 +632,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun formatFileSize(bytes: Long): String {
-        if (bytes <= 0) return "Unknown size"
+        if (bytes <= 0) return getApplication<Application>().getString(com.example.R.string.unknown_size)
         val kb = bytes / 1024.0
         val mb = kb / 1024.0
         val gb = mb / 1024.0
@@ -635,17 +643,55 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    private fun hasPermission(permission: String): Boolean =
+        ContextCompat.checkSelfPermission(getApplication(), permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Called whenever permissions may have changed: rescans real device media from MediaStore. */
+    fun refreshLibrary() {
+        val videoAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            hasPermission(Manifest.permission.READ_MEDIA_VIDEO)
+        } else {
+            hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        val audioAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            hasPermission(Manifest.permission.READ_MEDIA_AUDIO)
+        } else {
+            hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+        _hasVideoPermission.value = videoAllowed
+        _hasAudioPermission.value = audioAllowed
+        if (!videoAllowed && !audioAllowed) return
+        viewModelScope.launch {
+            _isScanning.value = true
+            withContext(Dispatchers.IO) {
+                runCatching { repository.refreshLibrary(videoAllowed, audioAllowed) }
+            }
+            _isScanning.value = false
+        }
+    }
+
     // Declared at the bottom so every StateFlow above is initialised before the init block runs.
     init {
         viewModelScope.launch {
-            repository.seedInitialDataIfEmpty()
+            repository.prepareInitialData()
+            refreshLibrary()
         }
         // Restore persisted player preferences (theme, decoder, equalizer preset).
         viewModelScope.launch {
             val settings = repository.appSettings.filterNotNull().first()
-            MXThemeMode.entries.firstOrNull { it.name == settings.themeMode }?.let { _themeMode.value = it }
+            val restoredTheme = when (settings.themeMode) {
+                "AMOLED", "AMOLED_BLACK" -> MXThemeMode.AMOLED
+                "LIGHT", "LIGHT_BLUE" -> MXThemeMode.LIGHT
+                else -> MXThemeMode.DARK
+            }
+            _themeMode.value = restoredTheme
             DecoderType.entries.firstOrNull { it.name == settings.defaultDecoder }?.let { _decoderType.value = it }
-            if (settings.equalizerPreset.isNotBlank()) _equalizerPreset.value = settings.equalizerPreset
+            if (settings.equalizerPreset.isNotBlank()) {
+                _equalizerPreset.value = when (settings.equalizerPreset) {
+                    "Normal" -> "Flat"
+                    else -> settings.equalizerPreset
+                }
+            }
         }
         connectToPlaybackService()
         // Poll the shared player for position/duration while something is playing or paused.

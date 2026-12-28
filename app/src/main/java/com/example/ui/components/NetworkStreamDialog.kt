@@ -5,14 +5,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -26,31 +24,48 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.ui.theme.MXBluePrimary
+import androidx.compose.ui.unit.sp
+import com.example.R
 
 @Composable
 fun NetworkStreamDialog(
     onPlayStream: (url: String, title: String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var urlInput by remember { mutableStateOf("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4") }
-    var titleInput by remember { mutableStateOf("Live HLS / MP4 Stream") }
+    var urlInput by remember { mutableStateOf("") }
+    var titleInput by remember { mutableStateOf("") }
+    var showError by remember { mutableStateOf(false) }
+
+    val isValidUrl = urlInput.trim().let { url ->
+        url.startsWith("http://", ignoreCase = true) ||
+            url.startsWith("https://", ignoreCase = true) ||
+            url.startsWith("rtsp://", ignoreCase = true) ||
+            url.startsWith("rtmp://", ignoreCase = true)
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Language, contentDescription = "Network Stream", tint = MXBluePrimary)
+                Icon(
+                    Icons.Default.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Open Network Stream", fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(R.string.stream_dialog_title),
+                    fontWeight = FontWeight.SemiBold
+                )
             }
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    "Enter an HTTP, HTTPS, RTSP, or HLS (.m3u8) video stream link to stream directly in Noor Player:",
+                    stringResource(R.string.stream_dialog_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -58,20 +73,33 @@ fun NetworkStreamDialog(
 
                 OutlinedTextField(
                     value = urlInput,
-                    onValueChange = { urlInput = it },
-                    label = { Text("Stream URL") },
+                    onValueChange = {
+                        urlInput = it
+                        showError = false
+                    },
+                    label = { Text(stringResource(R.string.stream_url_label)) },
                     singleLine = true,
+                    isError = showError,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("stream_url_input")
                 )
+
+                if (showError) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        stringResource(R.string.stream_url_required),
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 OutlinedTextField(
                     value = titleInput,
                     onValueChange = { titleInput = it },
-                    label = { Text("Stream Title (Optional)") },
+                    label = { Text(stringResource(R.string.stream_title_label)) },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -82,21 +110,22 @@ fun NetworkStreamDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    if (urlInput.isNotBlank()) {
-                        onPlayStream(urlInput, titleInput)
+                    if (isValidUrl) {
+                        onPlayStream(urlInput.trim(), titleInput.trim())
+                    } else {
+                        showError = true
                     }
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MXBluePrimary),
                 modifier = Modifier.testTag("play_stream_confirm_button")
             ) {
-                Icon(Icons.Default.PlayArrow, contentDescription = "Play")
+                Icon(Icons.Default.PlayArrow, contentDescription = null)
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Play Stream")
+                Text(stringResource(R.string.stream_play_action))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss, modifier = Modifier.testTag("cancel_stream_button")) {
-                Text("Cancel")
+                Text(stringResource(R.string.cancel))
             }
         }
     )

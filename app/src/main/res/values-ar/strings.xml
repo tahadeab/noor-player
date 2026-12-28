@@ -1,0 +1,345 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">نور بلاير</string>
+
+    <!-- Navigation / tabs -->
+    <string name="nav_folders">المجلدات</string>
+    <string name="nav_videos">الفيديوهات</string>
+    <string name="nav_streams">البث</string>
+    <string name="nav_music">الموسيقى</string>
+    <string name="nav_settings">الإعدادات</string>
+
+    <!-- Top bar titles and subtitles -->
+    <string name="title_vault">الخزنة الخاصة</string>
+    <string name="title_streams">روابط البث</string>
+    <string name="title_music">مكتبة الموسيقى</string>
+    <string name="subtitle_player_preferences">تفضيلات المشغّل</string>
+    <string name="subtitle_streams">روابط محفوظة على هذا الجهاز</string>
+    <string name="subtitle_folders_root">%1$d فيديو في %2$d مجلد</string>
+    <plurals name="count_videos">
+        <item quantity="zero">لا فيديوهات</item>
+        <item quantity="one">فيديو واحد</item>
+        <item quantity="two">فيديوهان</item>
+        <item quantity="few">%1$d فيديوهات</item>
+        <item quantity="many">%1$d فيديو</item>
+        <item quantity="other">%1$d فيديو</item>
+    </plurals>
+    <plurals name="count_tracks">
+        <item quantity="zero">لا مقاطع</item>
+        <item quantity="one">مقطع واحد</item>
+        <item quantity="two">مقطعان</item>
+        <item quantity="few">%1$d مقاطع</item>
+        <item quantity="many">%1$d مقطعًا</item>
+        <item quantity="other">%1$d مقطع</item>
+    </plurals>
+    <plurals name="count_folders">
+        <item quantity="zero">لا مجلدات</item>
+        <item quantity="one">مجلد واحد</item>
+        <item quantity="two">مجلدان</item>
+        <item quantity="few">%1$d مجلدات</item>
+        <item quantity="many">%1$d مجلدًا</item>
+        <item quantity="other">%1$d مجلد</item>
+    </plurals>
+    <plurals name="count_private_items">
+        <item quantity="zero">لا عناصر خاصة</item>
+        <item quantity="one">عنصر خاص واحد</item>
+        <item quantity="two">عنصران خاصان</item>
+        <item quantity="few">%1$d عناصر خاصة</item>
+        <item quantity="many">%1$d عنصرًا خاصًا</item>
+        <item quantity="other">%1$d عنصر خاص</item>
+    </plurals>
+    <plurals name="count_in_folder">
+        <item quantity="zero">لا فيديوهات في هذا المجلد</item>
+        <item quantity="one">فيديو واحد في هذا المجلد</item>
+        <item quantity="two">فيديوهان في هذا المجلد</item>
+        <item quantity="few">%1$d فيديوهات في هذا المجلد</item>
+        <item quantity="many">%1$d فيديو في هذا المجلد</item>
+        <item quantity="other">%1$d فيديو في هذا المجلد</item>
+    </plurals>
+    <string name="subtitle_vault">مخفية ومحمية برمز PIN</string>
+
+    <!-- Common actions -->
+    <string name="back">رجوع</string>
+    <string name="cancel">إلغاء</string>
+    <string name="close">إغلاق</string>
+    <string name="done">تم</string>
+    <string name="play">تشغيل</string>
+    <string name="search">بحث</string>
+    <string name="selected">محدد</string>
+    <string name="unknown_size">حجم غير معروف</string>
+    <string name="unknown_duration">مباشر / غير معروف</string>
+
+    <!-- Search -->
+    <string name="search_hint">ابحث في مكتبتك…</string>
+    <string name="search_close">إغلاق البحث</string>
+    <string name="search_clear">مسح البحث</string>
+    <string name="search_open">البحث في المكتبة</string>
+
+    <!-- Overflow menu / sorting -->
+    <string name="menu_more">خيارات أخرى</string>
+    <string name="menu_cast">البث إلى التلفاز (DLNA)</string>
+    <string name="menu_network_stream">فتح رابط بث</string>
+    <string name="menu_equalizer">المعادل الصوتي والصوت</string>
+    <string name="sort_by">الترتيب حسب</string>
+    <string name="sort_newest">الأحدث أولًا</string>
+    <string name="sort_name">الاسم (أ–ي)</string>
+    <string name="sort_size">الأكبر حجمًا</string>
+    <string name="sort_duration">الأطول مدة</string>
+    <string name="vault_button">الخزنة الخاصة</string>
+
+    <!-- Permissions / library scanning -->
+    <string name="permission_title">السماح بالوصول إلى الوسائط</string>
+    <string name="permission_desc">يحتاج نور بلاير إلى إذن لقراءة الفيديوهات والموسيقى المخزنة على هذا الجهاز. لا يتم رفع أو مشاركة أي شيء.</string>
+    <string name="permission_grant">السماح بالوصول</string>
+    <string name="permission_videos_only">الفيديوهات ظاهرة الآن. اسمح بالوصول إلى الصوت أيضًا إذا أردت تشغيل الموسيقى من هذا الجهاز.</string>
+    <string name="permission_audio_grant">السماح بالوصول إلى الصوت</string>
+    <string name="permission_denied_hint">إذا لم تظهر نافذة الإذن، فعّل الوصول إلى الوسائط لتطبيق نور بلاير من إعدادات النظام.</string>
+    <string name="rescan">إعادة فحص الجهاز</string>
+    <string name="rescanning">جارٍ فحص الجهاز…</string>
+    <string name="library_permission_missing">لم يتم منح إذن الوسائط بعد</string>
+
+    <!-- Folders / videos -->
+    <string name="no_folders_title">لا توجد مجلدات فيديو بعد</string>
+    <string name="no_folders_desc">تُجمع الفيديوهات الموجودة على جهازك حسب المجلد هنا.</string>
+    <string name="no_videos_title">لم يتم العثور على فيديوهات</string>
+    <string name="no_videos_desc">ستظهر الفيديوهات المخزنة على جهازك هنا بعد الفحص.</string>
+    <string name="no_audio_title">لم يتم العثور على موسيقى</string>
+    <string name="no_audio_desc">ستظهر الأغاني المخزنة على جهازك هنا بعد الفحص.</string>
+    <string name="filter_all">الكل (%1$d)</string>
+    <string name="filter_favorites">المفضلة (%1$d)</string>
+    <string name="filter_continue">متابعة (%1$d)</string>
+    <string name="no_favorites_title">لا توجد مفضلات بعد</string>
+    <string name="no_favorites_desc">اضغط على القلب في أي فيديو لإبقائه هنا.</string>
+    <string name="no_continue_title">لا يوجد شيء قيد المتابعة</string>
+    <string name="no_continue_desc">ستظهر هنا الفيديوهات التي بدأت مشاهدتها.</string>
+    <string name="action_resume">متابعة</string>
+    <string name="action_play_video">تشغيل الفيديو</string>
+    <string name="action_add_favorite">إضافة إلى المفضلة</string>
+    <string name="action_remove_favorite">إزالة من المفضلة</string>
+    <string name="action_move_to_vault">نقل إلى الخزنة الخاصة</string>
+    <string name="action_properties">الخصائص</string>
+    <string name="action_delete">حذف</string>
+    <string name="delete_confirm_title">حذف هذا الملف؟</string>
+    <string name="delete_confirm_desc">ستتم إزالة «%1$s» من مكتبة جهازك. لا يمكن التراجع عن ذلك.</string>
+    <string name="delete_confirm_action">حذف</string>
+
+    <!-- Vault -->
+    <string name="vault_locked_title">الخزنة الخاصة مقفلة</string>
+    <string name="vault_locked_desc">العناصر هنا مخفية عن المكتبة ومحمية برمز PIN الخاص بك.</string>
+    <string name="vault_unlock">فتح الخزنة</string>
+    <string name="vault_lock">قفل</string>
+    <string name="vault_empty_title">الخزنة فارغة</string>
+    <string name="vault_empty_desc">استخدم القائمة في أي فيديو واختر «نقل إلى الخزنة الخاصة».</string>
+    <string name="vault_remove">إزالة من الخزنة</string>
+    <string name="vault_dialog_title">فتح الخزنة الخاصة</string>
+    <string name="vault_dialog_desc">أدخل رمز PIN المكوّن من 4 أرقام. الرمز الافتراضي هو 1234.</string>
+    <string name="vault_pin_label">رمز PIN</string>
+    <string name="vault_pin_wrong">رمز PIN غير صحيح. حاول مرة أخرى.</string>
+    <string name="vault_unlock_action">فتح</string>
+
+    <!-- Network streams -->
+    <string name="streams_empty_title">لا توجد روابط محفوظة</string>
+    <string name="streams_empty_desc">أضف رابط HLS ‏(.m3u8) أو MP4 أو HTTP أو RTSP لتشغيله والاحتفاظ به هنا.</string>
+    <string name="streams_add">إضافة رابط بث</string>
+    <string name="streams_remove">إزالة الرابط</string>
+    <string name="stream_dialog_title">فتح رابط بث</string>
+    <string name="stream_dialog_desc">أدخل رابط فيديو HTTP أو HTTPS أو RTSP ‏(MP4 و HLS ‏.m3u8 وما شابه).</string>
+    <string name="stream_url_label">رابط البث</string>
+    <string name="stream_title_label">العنوان (اختياري)</string>
+    <string name="stream_play_action">تشغيل البث</string>
+    <string name="network_stream">بث شبكي</string>
+    <string name="stream_url_required">يرجى إدخال رابط صالح يبدأ بـ http(s) أو rtsp.</string>
+
+    <!-- Audio player -->
+    <string name="music_equalizer">المعادل الصوتي</string>
+    <string name="music_now_playing">قيد التشغيل</string>
+    <string name="music_play_pause">تشغيل أو إيقاف مؤقت</string>
+    <string name="music_previous">السابق</string>
+    <string name="music_next">التالي</string>
+    <string name="music_shuffle">عشوائي</string>
+    <string name="music_repeat_off">تكرار متوقف</string>
+    <string name="music_repeat_all">تكرار الكل</string>
+    <string name="music_repeat_one">تكرار مقطع واحد</string>
+    <string name="music_playing">قيد التشغيل</string>
+    <string name="music_paused">متوقف مؤقتًا</string>
+    <string name="music_collapse">طي المشغّل</string>
+    <string name="music_album_art">غلاف الألبوم</string>
+    <string name="music_note">موسيقى</string>
+
+    <!-- Settings -->
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">السمة</string>
+    <string name="theme_dark">داكن</string>
+    <string name="theme_amoled">أسود AMOLED</string>
+    <string name="theme_light">فاتح</string>
+    <string name="settings_language">اللغة</string>
+    <string name="language_system">لغة النظام</string>
+    <string name="language_english">English</string>
+    <string name="language_arabic">العربية</string>
+    <string name="settings_playback">فك الترميز والتشغيل</string>
+    <string name="decoder_hw_plus_title">Hardware+ ‏(موصى به)</string>
+    <string name="decoder_hw_plus_desc">يستخدم فك الترميز العتادي مع دعم الاحتياطي.</string>
+    <string name="decoder_hw_title">عتادي</string>
+    <string name="decoder_hw_desc">يستخدم فك الترميز العتادي فقط.</string>
+    <string name="decoder_sw_title">برمجي</string>
+    <string name="decoder_sw_desc">يستخدم المعالج للملفات التي لا يدعمها العتاد.</string>
+    <string name="settings_audio">الصوت</string>
+    <string name="settings_eq_title">المعادل الصوتي</string>
+    <string name="settings_eq_desc">معادل من 5 نطاقات مع إعدادات مسبقة وتعزيز صوت حتى 200%.</string>
+    <string name="settings_library">المكتبة</string>
+    <string name="settings_rescan_desc">إعادة فحص الفيديوهات والموسيقى من هذا الجهاز.</string>
+    <string name="settings_updates">التحديثات</string>
+    <string name="version_label">نور بلاير %1$s</string>
+    <string name="build_label">الإصدار %1$d · يتم الفحص من إصدارات GitHub</string>
+    <string name="check_updates">التحقق من التحديثات</string>
+    <string name="update_none">لا يوجد إصدار منشور بعد.</string>
+    <string name="update_available">يتوفر تحديث: %1$s</string>
+    <string name="update_latest">لديك أحدث إصدار.</string>
+    <string name="update_failed">تعذّر التحقق من التحديثات: %1$s</string>
+    <string name="network_error">خطأ في الشبكة</string>
+    <string name="download_install">تنزيل وتثبيت %1$s</string>
+    <string name="settings_about">حول التطبيق</string>
+    <string name="about_desc">مشغّل وسائط أندرويد يعمل دون اتصال، مبني بـ Kotlin و Jetpack Compose و Media3 و Room. فك ترميز عتادي، إيماءات تحكم، خزنة خاصة، معادل صوتي، صورة داخل صورة وتحديثات داخل التطبيق.</string>
+    <string name="about_releases">الإصدارات</string>
+    <string name="about_source">المصدر</string>
+
+    <!-- Update dialog -->
+    <string name="update_dialog_title">يتوفر تحديث</string>
+    <string name="update_dialog_version">نور بلاير %1$s (لديك %2$s)</string>
+    <string name="update_dialog_install_permission">اسمح بـ «تثبيت تطبيقات غير معروفة» لنور بلاير ثم اضغط تحديث مرة أخرى.</string>
+    <string name="update_dialog_downloading">جارٍ تنزيل التحديث…</string>
+    <string name="update_dialog_opening">جارٍ فتح المثبّت…</string>
+    <string name="update_dialog_installer_error">تعذّر فتح المثبّت.</string>
+    <string name="update_dialog_download_failed">فشل التنزيل.</string>
+    <string name="update_dialog_update_now">تحديث الآن</string>
+    <string name="update_dialog_retry">إعادة المحاولة</string>
+    <string name="update_dialog_later">لاحقًا</string>
+
+    <!-- Properties dialog -->
+    <string name="info_title">خصائص الوسائط</string>
+    <string name="info_title_label">العنوان</string>
+    <string name="info_location">الموقع</string>
+    <string name="info_resolution">الدقة / الصيغة</string>
+    <string name="info_duration">المدة</string>
+    <string name="info_size">حجم الملف</string>
+    <string name="info_folder">المجلد</string>
+    <string name="info_mime">نوع MIME</string>
+    <string name="info_added">تاريخ الإضافة</string>
+
+    <!-- Video player / overlay -->
+    <string name="player_back">رجوع</string>
+    <string name="player_decoder">فك الترميز</string>
+    <string name="player_subtitles_audio">الترجمة والصوت</string>
+    <string name="player_equalizer">المعادل الصوتي</string>
+    <string name="player_more">خيارات أخرى</string>
+    <string name="player_speed_title">سرعة التشغيل (%1$sx)</string>
+    <string name="player_file_details">تفاصيل الملف</string>
+    <string name="player_audio_tracks">المسارات الصوتية</string>
+    <string name="player_rewind">إرجاع 10 ثوانٍ</string>
+    <string name="player_forward">تقديم 10 ثوانٍ</string>
+    <string name="player_play">تشغيل</string>
+    <string name="player_pause">إيقاف مؤقت</string>
+    <string name="player_unlock_hint">اضغط لفتح القفل</string>
+    <string name="player_unlock_screen">فتح قفل الشاشة</string>
+    <string name="player_lock_controls">قفل عناصر التحكم</string>
+    <string name="player_pip">صورة داخل صورة</string>
+    <string name="player_aspect_ratio">نسبة العرض</string>
+    <string name="aspect_fit">ملاءمة</string>
+    <string name="aspect_fill">ملء</string>
+    <string name="aspect_stretch">تمديد</string>
+    <string name="aspect_crop">قص</string>
+    <string name="aspect_16_9">16:9</string>
+    <string name="aspect_4_3">4:3</string>
+    <string name="aspect_original">الأصلية</string>
+    <string name="player_unable_title">تعذّر تشغيل هذه الوسائط</string>
+    <string name="player_resumed_from">تمت المتابعة من %1$s</string>
+    <string name="player_playback_error_default">تعذّر تشغيل هذه الوسائط.</string>
+    <string name="hud_brightness">السطوع</string>
+    <string name="hud_volume">الصوت</string>
+    <string name="hud_boost">تعزيز %1$d%%</string>
+
+    <!-- Audio / subtitle sheet -->
+    <string name="tracks_title">الصوت والترجمة</string>
+    <string name="tracks_subtitles_tab">الترجمة (%1$d)</string>
+    <string name="tracks_audio_tab">الصوت (%1$d)</string>
+    <string name="tracks_subtitle_delay">تأخير الترجمة: %1$d مللي ثانية</string>
+    <string name="tracks_sub_delay_minus">-0.5 ث</string>
+    <string name="tracks_sub_delay_plus">+0.5 ث</string>
+    <string name="tracks_open_srt">فتح ملف .srt</string>
+    <string name="tracks_paste_srt">لصق SRT</string>
+    <string name="tracks_paste_title">لصق نص ترجمة SRT</string>
+    <string name="tracks_paste_name_label">اسم الترجمة</string>
+    <string name="tracks_paste_text_label">نص SRT</string>
+    <string name="tracks_paste_placeholder">1\n00:00:01,000 --&gt; 00:00:05,000\nمرحبًا</string>
+    <string name="tracks_load_subtitle">تحميل الترجمة</string>
+    <string name="tracks_none">بدون ترجمة</string>
+    <string name="tracks_local_srt_badge">SRT</string>
+    <string name="tracks_language">اللغة: %1$s</string>
+    <string name="tracks_volume_boost">تعزيز الصوت: %1$d%%</string>
+    <string name="tracks_volume_booster_label">الصوت ومعزز الصوت</string>
+    <string name="tracks_audio_streams">المسارات الصوتية</string>
+    <string name="tracks_no_audio_streams">لا توجد مسارات صوتية قابلة للاختيار لهذا المشغّل. تحكم الصوت أعلاه يُطبَّق على التشغيل.</string>
+    <string name="tracks_no_subtitles">لم يتم تحميل ترجمة. افتح ملف .srt أو الصق نص ترجمة لإضافتها.</string>
+
+    <!-- Equalizer -->
+    <string name="eq_title">المعادل الصوتي</string>
+    <string name="eq_active">المعالجة مفعّلة</string>
+    <string name="eq_bypassed">متجاوز</string>
+    <string name="eq_presets_label">الإعدادات المسبقة</string>
+    <string name="eq_reset">إعادة إلى مسطّح</string>
+    <string name="eq_bands_label">النطاقات</string>
+    <string name="eq_band_sub_bass">تحت الجهير</string>
+    <string name="eq_band_bass">الجهير</string>
+    <string name="eq_band_midrange">النطاق المتوسط</string>
+    <string name="eq_band_upper_mid">فوق المتوسط</string>
+    <string name="eq_band_treble">الحدّة</string>
+    <string name="eq_preset_flat">مسطّح</string>
+    <string name="eq_preset_bass">تعزيز الجهير</string>
+    <string name="eq_preset_vocal">تعزيز الصوت البشري</string>
+    <string name="eq_preset_rock">روك</string>
+    <string name="eq_preset_pop">بوب</string>
+    <string name="eq_preset_jazz">جاز</string>
+    <string name="eq_preset_classical">كلاسيكي</string>
+    <string name="eq_preset_dance">رقص</string>
+    <string name="eq_preset_acoustic">أكوستيك</string>
+    <string name="eq_preset_custom">مخصص</string>
+
+    <!-- Playback speed sheet -->
+    <string name="speed_title">سرعة التشغيل</string>
+    <string name="speed_desc_extreme_slow">حركة بطيئة جدًا</string>
+    <string name="speed_desc_slow">حركة بطيئة</string>
+    <string name="speed_desc_normal">سرعة عادية</string>
+    <string name="speed_desc_fast">تشغيل أسرع</string>
+    <string name="speed_desc_hyper">تشغيل سريع جدًا</string>
+    <string name="speed_badge_normal">عادي</string>
+    <string name="speed_badge_slow">حركة بطيئة</string>
+    <string name="speed_badge_fast">تقديم سريع</string>
+    <string name="speed_presets_label">إعدادات مسبقة</string>
+    <string name="speed_fine_label">ضبط دقيق</string>
+    <string name="speed_decrease">تقليل السرعة</string>
+    <string name="speed_increase">زيادة السرعة</string>
+    <string name="speed_reset">إعادة إلى 1.0x</string>
+
+    <!-- Cast sheet -->
+    <string name="cast_title">البث إلى جهاز</string>
+    <string name="cast_subtitle">DLNA / UPnP على شبكتك المحلية</string>
+    <string name="cast_server_subtitle">خادم وسائط DLNA</string>
+    <string name="cast_refresh">بحث مجددًا</string>
+    <string name="cast_searching">جارٍ البحث عن أجهزة DLNA…</string>
+    <string name="cast_no_devices">لم يستجب أي جهاز DLNA. تأكد من أن التلفاز أو خادم الوسائط على نفس شبكة Wi-Fi ثم اضغط تحديث.</string>
+    <string name="cast_no_devices_title">لم يستجب أي جهاز DLNA</string>
+    <string name="cast_section_renderers">التلفازات ومكبرات الصوت</string>
+    <string name="cast_renderer_desc">اضغط للاختيار كجهاز تشغيل</string>
+    <string name="cast_section_servers">خوادم الوسائط</string>
+    <string name="cast_server_desc">تصفح الفيديوهات والصوت</string>
+    <string name="cast_selected_renderer">جهاز التشغيل: %1$s</string>
+    <string name="cast_playing_on">قيد التشغيل على: %1$s</string>
+    <string name="cast_loading">جارٍ تحميل الوسائط…</string>
+    <string name="cast_empty_folder">هذا المجلد فارغ أو تعذّرت قراءته.</string>
+    <string name="cast_choose_renderer">اختر تلفازًا أو مكبر صوت أولًا ثم اضغط العنصر مرة أخرى.</string>
+    <string name="cast_sending">جارٍ إرسال «%1$s» إلى %2$s…</string>
+    <string name="cast_success">قيد التشغيل على %1$s</string>
+    <string name="cast_failed">فشل البث: %1$s</string>
+    <string name="cast_unknown_error">خطأ غير معروف</string>
+    <string name="cast_media">وسائط</string>
+</resources>

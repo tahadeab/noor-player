@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,17 +19,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ClosedCaption
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.PostAdd
 import androidx.compose.material.icons.filled.SubtitlesOff
 import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
@@ -38,30 +46,22 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.AudioTrackInfo
 import com.example.data.model.SubtitleTrack
-
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.PostAdd
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalContext
-import android.net.Uri
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,13 +106,13 @@ fun AudioSubtitleSelectorSheet(
     if (showPasteSrtDialog) {
         AlertDialog(
             onDismissRequest = { showPasteSrtDialog = false },
-            title = { Text("Paste SRT Subtitle Text") },
+            title = { Text(stringResource(R.string.tracks_paste_title)) },
             text = {
                 Column {
                     OutlinedTextField(
                         value = pasteSrtName,
                         onValueChange = { pasteSrtName = it },
-                        label = { Text("Subtitle Name") },
+                        label = { Text(stringResource(R.string.tracks_paste_name_label)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -120,8 +120,8 @@ fun AudioSubtitleSelectorSheet(
                     OutlinedTextField(
                         value = pasteSrtText,
                         onValueChange = { pasteSrtText = it },
-                        label = { Text("Raw SRT Format Text") },
-                        placeholder = { Text("1\n00:00:01,000 --> 00:00:05,000\nHello world") },
+                        label = { Text(stringResource(R.string.tracks_paste_text_label)) },
+                        placeholder = { Text(stringResource(R.string.tracks_paste_placeholder)) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(160.dp)
@@ -137,12 +137,12 @@ fun AudioSubtitleSelectorSheet(
                         showPasteSrtDialog = false
                     }
                 ) {
-                    Text("Load Subtitle")
+                    Text(stringResource(R.string.tracks_load_subtitle))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showPasteSrtDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.cancel))
                 }
             }
         )
@@ -159,9 +159,9 @@ fun AudioSubtitleSelectorSheet(
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Text(
-                text = "Audio & Subtitle Tracks",
+                text = stringResource(R.string.tracks_title),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -174,13 +174,23 @@ fun AudioSubtitleSelectorSheet(
                 Tab(
                     selected = selectedTabIndex == 0,
                     onClick = { selectedTabIndex = 0 },
-                    text = { Text("Subtitles (${availableSubtitles.size})", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.tracks_subtitles_tab, availableSubtitles.size),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
                     modifier = Modifier.testTag("subtitles_tab")
                 )
                 Tab(
                     selected = selectedTabIndex == 1,
                     onClick = { selectedTabIndex = 1 },
-                    text = { Text("Audio Streams (${availableAudioTracks.size})", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Text(
+                            stringResource(R.string.tracks_audio_tab, availableAudioTracks.size),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
                     modifier = Modifier.testTag("audio_tracks_tab")
                 )
             }
@@ -188,28 +198,26 @@ fun AudioSubtitleSelectorSheet(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (selectedTabIndex == 0) {
-                // Subtitles Tab
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Subtitle Delay: ${subtitleDelayMs}ms",
+                        text = stringResource(R.string.tracks_subtitle_delay, subtitleDelayMs.toInt()),
                         style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { onAdjustSubtitleDelay(-500L) }, modifier = Modifier.testTag("sub_delay_minus")) {
-                        Text("-0.5s")
+                        Text(stringResource(R.string.tracks_sub_delay_minus))
                     }
                     TextButton(onClick = { onAdjustSubtitleDelay(500L) }, modifier = Modifier.testTag("sub_delay_plus")) {
-                        Text("+0.5s")
+                        Text(stringResource(R.string.tracks_sub_delay_plus))
                     }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Action buttons for local SRT file loading
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
@@ -223,7 +231,7 @@ fun AudioSubtitleSelectorSheet(
                     ) {
                         Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Open .SRT File", fontSize = 13.sp)
+                        Text(stringResource(R.string.tracks_open_srt), fontSize = 13.sp)
                     }
 
                     Spacer(modifier = Modifier.width(8.dp))
@@ -234,7 +242,7 @@ fun AudioSubtitleSelectorSheet(
                     ) {
                         Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("Paste SRT", fontSize = 13.sp)
+                        Text(stringResource(R.string.tracks_paste_srt), fontSize = 13.sp)
                     }
                 }
 
@@ -251,9 +259,17 @@ fun AudioSubtitleSelectorSheet(
                                 .padding(vertical = 10.dp, horizontal = 12.dp)
                                 .testTag("disable_subtitles_option")
                         ) {
-                            Icon(Icons.Default.SubtitlesOff, contentDescription = "None", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(
+                                Icons.Default.SubtitlesOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             Spacer(modifier = Modifier.width(12.dp))
-                            Text("Disable Subtitles", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text(
+                                stringResource(R.string.tracks_none),
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
                             RadioButton(
                                 selected = selectedSubtitle == null,
                                 onClick = { onSelectSubtitle(null) },
@@ -281,7 +297,7 @@ fun AudioSubtitleSelectorSheet(
                             Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(track.name, fontWeight = FontWeight.Bold)
+                                    Text(track.name, fontWeight = FontWeight.SemiBold)
                                     if (track.isExternal) {
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Box(
@@ -290,11 +306,20 @@ fun AudioSubtitleSelectorSheet(
                                                 .background(MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f))
                                                 .padding(horizontal = 4.dp, vertical = 2.dp)
                                         ) {
-                                            Text("LOCAL SRT", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.secondary)
+                                            Text(
+                                                stringResource(R.string.tracks_local_srt_badge),
+                                                fontSize = 9.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
                                         }
                                     }
                                 }
-                                Text("Language: ${track.language}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    stringResource(R.string.tracks_language, track.language),
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
                             RadioButton(
                                 selected = isSelected,
@@ -305,14 +330,13 @@ fun AudioSubtitleSelectorSheet(
                     }
                 }
             } else {
-                // Audio Tracks / Language Streams Tab
                 Column {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.VolumeUp, contentDescription = "Audio Boost", tint = MaterialTheme.colorScheme.secondary)
+                        Icon(Icons.Default.VolumeUp, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "Volume & Sound Booster: $volumePercent%",
-                            fontWeight = FontWeight.Bold,
+                            text = stringResource(R.string.tracks_volume_boost, volumePercent),
+                            fontWeight = FontWeight.SemiBold,
                             color = if (volumePercent > 100) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -328,71 +352,88 @@ fun AudioSubtitleSelectorSheet(
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text("Available Audio Streams & Languages:", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        stringResource(R.string.tracks_audio_streams),
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    LazyColumn(modifier = Modifier.height(240.dp)) {
-                        items(availableAudioTracks) { audio ->
-                            val isSelected = selectedAudioTrack?.id == audio.id
-                            Card(
-                                colors = CardDefaults.cardColors(
-                                    containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-                                ),
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .border(
-                                        width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) MaterialTheme.colorScheme.primary else Color(0x1AFFFFFF),
-                                        shape = RoundedCornerShape(12.dp)
-                                    )
-                                    .clickable { onSelectAudioTrack(audio) }
-                                    .testTag("audio_track_${audio.id}")
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.padding(12.dp)
+                    if (availableAudioTracks.isEmpty()) {
+                        Text(
+                            stringResource(R.string.tracks_no_audio_streams),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        LazyColumn(modifier = Modifier.height(240.dp)) {
+                            items(availableAudioTracks) { audio ->
+                                val isSelected = selectedAudioTrack?.id == audio.id
+                                Card(
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
+                                        else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                                    ),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 4.dp)
+                                        .border(
+                                            width = if (isSelected) 1.5.dp else 1.dp,
+                                            color = if (isSelected) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                            shape = RoundedCornerShape(12.dp)
+                                        )
+                                        .clickable { onSelectAudioTrack(audio) }
+                                        .testTag("audio_track_${audio.id}")
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(
-                                                if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
-                                            ),
-                                        contentAlignment = Alignment.Center
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(12.dp)
                                     ) {
-                                        Text(
-                                            text = audio.language.uppercase(),
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.sp,
-                                            color = if (isSelected) Color.White else MaterialTheme.colorScheme.secondary
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(
+                                                    if (isSelected) MaterialTheme.colorScheme.primary
+                                                    else MaterialTheme.colorScheme.secondary.copy(alpha = 0.2f)
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = audio.language.uppercase(),
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 12.sp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                                                else MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.width(12.dp))
+
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = audio.name,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 14.sp,
+                                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = "${audio.channels} • ${audio.bitRate}",
+                                                fontSize = 12.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+
+                                        RadioButton(
+                                            selected = isSelected,
+                                            onClick = { onSelectAudioTrack(audio) },
+                                            colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
                                         )
                                     }
-
-                                    Spacer(modifier = Modifier.width(12.dp))
-
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = audio.name,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = "${audio.channels} • ${audio.bitRate}",
-                                            fontSize = 12.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-
-                                    RadioButton(
-                                        selected = isSelected,
-                                        onClick = { onSelectAudioTrack(audio) },
-                                        colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
-                                    )
                                 }
                             }
                         }

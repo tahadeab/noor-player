@@ -1,7 +1,5 @@
 package com.example.ui.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,17 +14,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Sort
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Equalizer
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Equalizer
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -45,30 +43,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private data class SortChoice(val key: String, val label: String)
-
-private val sortChoices = listOf(
-    SortChoice("date", "Newest first"),
-    SortChoice("name", "Name (A–Z)"),
-    SortChoice("size", "Largest file"),
-    SortChoice("duration", "Longest duration")
-)
+import com.example.R
 
 @Composable
 fun MXTopBar(
-    title: String = "Noor Player",
+    title: String,
     subtitle: String? = null,
     searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
+    isSearchMode: Boolean = false,
+    onSearchModeChange: (Boolean) -> Unit = {},
     onOpenNetworkStream: () -> Unit,
     onOpenVault: () -> Unit,
     onOpenEqualizer: () -> Unit,
@@ -77,9 +69,15 @@ fun MXTopBar(
     onSortOptionSelected: (String) -> Unit,
     onBackClick: (() -> Unit)? = null
 ) {
-    var isSearchMode by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
+
+    val sortChoices = listOf(
+        "date" to stringResource(R.string.sort_newest),
+        "name" to stringResource(R.string.sort_name),
+        "size" to stringResource(R.string.sort_size),
+        "duration" to stringResource(R.string.sort_duration)
+    )
 
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -98,15 +96,14 @@ fun MXTopBar(
                     ) {
                         IconButton(
                             onClick = {
-                                isSearchMode = false
-                                onSearchQueryChange("")
+                                onSearchModeChange(false)
                                 focusManager.clearFocus()
                             },
                             modifier = Modifier.testTag("close_search_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Default.ArrowBack,
-                                contentDescription = "Close search",
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.search_close),
                                 tint = MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -114,7 +111,12 @@ fun MXTopBar(
                         OutlinedTextField(
                             value = searchQuery,
                             onValueChange = onSearchQueryChange,
-                            placeholder = { Text("Search videos or audio…", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            placeholder = {
+                                Text(
+                                    stringResource(R.string.search_hint),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
                             singleLine = true,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -128,7 +130,7 @@ fun MXTopBar(
                             trailingIcon = {
                                 if (searchQuery.isNotEmpty()) {
                                     IconButton(onClick = { onSearchQueryChange("") }) {
-                                        Icon(Icons.Default.Close, contentDescription = "Clear text")
+                                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.search_clear))
                                     }
                                 }
                             },
@@ -145,29 +147,33 @@ fun MXTopBar(
                     ) {
                         if (onBackClick != null) {
                             IconButton(onClick = onBackClick, modifier = Modifier.testTag("back_button")) {
-                                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.back),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
                             }
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(40.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                MaterialTheme.colorScheme.primary,
-                                                MaterialTheme.colorScheme.secondary
-                                            )
-                                        )
-                                    ),
+                                    .clip(RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.PlayArrow,
-                                    contentDescription = "Noor Player logo",
-                                    tint = Color(0xFF070A12),
-                                    modifier = Modifier.size(26.dp)
-                                )
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.size(36.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PlayArrow,
+                                            contentDescription = stringResource(R.string.app_name),
+                                            tint = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
                             }
                             Spacer(modifier = Modifier.width(10.dp))
                         }
@@ -176,7 +182,7 @@ fun MXTopBar(
                             Text(
                                 text = title,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
+                                fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1
                             )
@@ -191,21 +197,25 @@ fun MXTopBar(
                         }
 
                         IconButton(
-                            onClick = { isSearchMode = true },
+                            onClick = { onSearchModeChange(true) },
                             modifier = Modifier.testTag("open_search_button")
                         ) {
-                            Icon(Icons.Default.Search, contentDescription = "Search", tint = MaterialTheme.colorScheme.onSurface)
+                            Icon(
+                                Icons.Outlined.Search,
+                                contentDescription = stringResource(R.string.search_open),
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
                         }
 
                         IconButton(
                             onClick = onOpenVault,
-                            modifier = Modifier
-                                .padding(horizontal = 2.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.14f))
-                                .testTag("private_vault_button")
+                            modifier = Modifier.testTag("private_vault_button")
                         ) {
-                            Icon(Icons.Default.Lock, contentDescription = "Private Vault", tint = MaterialTheme.colorScheme.tertiary)
+                            Icon(
+                                Icons.Outlined.Lock,
+                                contentDescription = stringResource(R.string.vault_button),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
 
                         Box {
@@ -213,7 +223,11 @@ fun MXTopBar(
                                 onClick = { showMoreMenu = true },
                                 modifier = Modifier.testTag("sort_menu_button")
                             ) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "More options", tint = MaterialTheme.colorScheme.onSurface)
+                                Icon(
+                                    Icons.Default.MoreVert,
+                                    contentDescription = stringResource(R.string.menu_more),
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
                             }
                             DropdownMenu(
                                 expanded = showMoreMenu,
@@ -222,8 +236,8 @@ fun MXTopBar(
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 DropdownMenuItem(
-                                    text = { Text("Cast to TV (DLNA)") },
-                                    leadingIcon = { Icon(Icons.Default.Cast, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary) },
+                                    text = { Text(stringResource(R.string.menu_cast)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Cast, contentDescription = null) },
                                     onClick = {
                                         showMoreMenu = false
                                         onOpenCast()
@@ -231,8 +245,8 @@ fun MXTopBar(
                                     modifier = Modifier.testTag("cast_button")
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Open network stream") },
-                                    leadingIcon = { Icon(Icons.Default.Language, contentDescription = null, tint = MaterialTheme.colorScheme.secondary) },
+                                    text = { Text(stringResource(R.string.menu_network_stream)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Language, contentDescription = null) },
                                     onClick = {
                                         showMoreMenu = false
                                         onOpenNetworkStream()
@@ -240,8 +254,8 @@ fun MXTopBar(
                                     modifier = Modifier.testTag("network_stream_button")
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Equalizer & sound") },
-                                    leadingIcon = { Icon(Icons.Default.Equalizer, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                                    text = { Text(stringResource(R.string.menu_equalizer)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Equalizer, contentDescription = null) },
                                     onClick = {
                                         showMoreMenu = false
                                         onOpenEqualizer()
@@ -250,32 +264,33 @@ fun MXTopBar(
                                 )
                                 HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                                 Text(
-                                    text = "SORT BY",
+                                    text = stringResource(R.string.sort_by),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                                 )
-                                sortChoices.forEach { choice ->
+                                sortChoices.forEach { (key, label) ->
+                                    val selected = key == sortOption
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                choice.label,
-                                                color = if (choice.key == sortOption) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                                label,
+                                                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                             )
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = if (choice.key == sortOption) Icons.Default.Check else Icons.Default.Sort,
+                                                imageVector = if (selected) Icons.Default.Check else Icons.Outlined.Sort,
                                                 contentDescription = null,
-                                                tint = if (choice.key == sortOption) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         },
                                         onClick = {
-                                            onSortOptionSelected(choice.key)
+                                            onSortOptionSelected(key)
                                             showMoreMenu = false
                                         },
-                                        modifier = Modifier.testTag("sort_option_${choice.key}")
+                                        modifier = Modifier.testTag("sort_option_$key")
                                     )
                                 }
                             }

@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Equalizer
@@ -51,17 +51,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.AspectRatioType
 import com.example.data.model.DecoderType
+
+@Composable
+fun aspectRatioLabel(type: AspectRatioType): String = stringResource(
+    when (type) {
+        AspectRatioType.FIT -> R.string.aspect_fit
+        AspectRatioType.FILL -> R.string.aspect_fill
+        AspectRatioType.STRETCH -> R.string.aspect_stretch
+        AspectRatioType.CROP -> R.string.aspect_crop
+        AspectRatioType.RATIO_16_9 -> R.string.aspect_16_9
+        AspectRatioType.RATIO_4_3 -> R.string.aspect_4_3
+        AspectRatioType.ORIGINAL -> R.string.aspect_original
+    }
+)
 
 @Composable
 fun VideoPlayerOverlay(
@@ -97,7 +111,9 @@ fun VideoPlayerOverlay(
     val glass = Color.White.copy(alpha = 0.12f)
     val glassBorder = Color.White.copy(alpha = 0.18f)
     val primary = MaterialTheme.colorScheme.primary
+    val onPrimary = MaterialTheme.colorScheme.onPrimary
     val secondary = MaterialTheme.colorScheme.secondary
+    val onSecondary = MaterialTheme.colorScheme.onSecondary
 
     AnimatedVisibility(
         visible = isVisible,
@@ -117,7 +133,6 @@ fun VideoPlayerOverlay(
                     )
                 )
         ) {
-            // Screen locked view: only an unlock pill is visible
             if (isScreenLocked) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -134,9 +149,19 @@ fun VideoPlayerOverlay(
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                             .testTag("unlock_screen_button")
                     ) {
-                        Icon(Icons.Default.Lock, contentDescription = "Unlock screen", tint = Color.White, modifier = Modifier.size(20.dp))
+                        Icon(
+                            Icons.Default.Lock,
+                            contentDescription = stringResource(R.string.player_unlock_screen),
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
                         Spacer(Modifier.width(8.dp))
-                        Text("Tap to unlock", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            stringResource(R.string.player_unlock_hint),
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
                 }
                 return@AnimatedVisibility
@@ -157,7 +182,11 @@ fun VideoPlayerOverlay(
                         .background(Color.Black.copy(alpha = 0.35f))
                         .testTag("player_back_button")
                 ) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White)
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.player_back),
+                        tint = Color.White
+                    )
                 }
 
                 Column(
@@ -175,7 +204,6 @@ fun VideoPlayerOverlay(
                     )
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Decoder switcher badge (HW / HW+ / SW)
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(6.dp))
@@ -192,8 +220,12 @@ fun VideoPlayerOverlay(
                         ) {
                             Text(
                                 text = decoderType.displayName,
-                                color = if (decoderType == DecoderType.HW) Color(0xFF04121A) else Color.White,
-                                fontWeight = FontWeight.ExtraBold,
+                                color = when (decoderType) {
+                                    DecoderType.HW_PLUS -> onPrimary
+                                    DecoderType.HW -> onSecondary
+                                    DecoderType.SW -> Color.White
+                                },
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             )
                         }
@@ -211,13 +243,13 @@ fun VideoPlayerOverlay(
 
                 OverlayIconButton(
                     icon = Icons.Default.ClosedCaption,
-                    contentDescription = "Subtitles & audio",
+                    contentDescription = stringResource(R.string.player_subtitles_audio),
                     testTag = "subtitles_button",
                     onClick = { onUserInteraction(); onOpenAudioSubSheet() }
                 )
                 OverlayIconButton(
                     icon = Icons.Default.Equalizer,
-                    contentDescription = "Equalizer",
+                    contentDescription = stringResource(R.string.player_equalizer),
                     testTag = "player_equalizer_button",
                     onClick = { onUserInteraction(); onOpenEqualizer() }
                 )
@@ -225,7 +257,7 @@ fun VideoPlayerOverlay(
                 Box {
                     OverlayIconButton(
                         icon = Icons.Default.MoreVert,
-                        contentDescription = "More options",
+                        contentDescription = stringResource(R.string.player_more),
                         testTag = "player_more_button",
                         onClick = { showMoreMenu = true }
                     )
@@ -236,7 +268,12 @@ fun VideoPlayerOverlay(
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Playback speed (${trimSpeed(playbackSpeed)}x)", color = Color.White) },
+                            text = {
+                                Text(
+                                    stringResource(R.string.player_speed_title, trimSpeed(playbackSpeed)),
+                                    color = Color.White
+                                )
+                            },
                             leadingIcon = { Icon(Icons.Default.Speed, contentDescription = null, tint = secondary) },
                             onClick = {
                                 showMoreMenu = false
@@ -245,7 +282,7 @@ fun VideoPlayerOverlay(
                             modifier = Modifier.testTag("speed_selector_button")
                         )
                         DropdownMenuItem(
-                            text = { Text("File details", color = Color.White) },
+                            text = { Text(stringResource(R.string.player_file_details), color = Color.White) },
                             leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = Color.White) },
                             onClick = {
                                 showMoreMenu = false
@@ -254,7 +291,7 @@ fun VideoPlayerOverlay(
                             modifier = Modifier.testTag("file_info_button")
                         )
                         DropdownMenuItem(
-                            text = { Text("Audio tracks", color = Color.White) },
+                            text = { Text(stringResource(R.string.player_audio_tracks), color = Color.White) },
                             leadingIcon = { Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White) },
                             onClick = {
                                 showMoreMenu = false
@@ -276,7 +313,7 @@ fun VideoPlayerOverlay(
             ) {
                 TransportButton(
                     icon = Icons.Default.Replay10,
-                    contentDescription = "Rewind 10s",
+                    contentDescription = stringResource(R.string.player_rewind),
                     sizeDp = 54,
                     iconSizeDp = 28,
                     container = Color.Black.copy(alpha = 0.42f),
@@ -292,17 +329,18 @@ fun VideoPlayerOverlay(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(80.dp)
-                        .shadow(18.dp, CircleShape, ambientColor = primary, spotColor = primary)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(primary, secondary)))
-                        .border(2.dp, Color.White.copy(alpha = 0.28f), CircleShape)
+                        .background(primary)
+                        .border(2.dp, Color.White.copy(alpha = 0.2f), CircleShape)
                         .clickable { onUserInteraction(); onTogglePlayPause() }
                         .testTag("play_pause_button")
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                        tint = Color(0xFF070A12),
+                        contentDescription = stringResource(
+                            if (isPlaying) R.string.player_pause else R.string.player_play
+                        ),
+                        tint = onPrimary,
                         modifier = Modifier.size(42.dp)
                     )
                 }
@@ -311,7 +349,7 @@ fun VideoPlayerOverlay(
 
                 TransportButton(
                     icon = Icons.Default.Forward10,
-                    contentDescription = "Forward 10s",
+                    contentDescription = stringResource(R.string.player_forward),
                     sizeDp = 54,
                     iconSizeDp = 28,
                     container = Color.Black.copy(alpha = 0.42f),
@@ -333,7 +371,6 @@ fun VideoPlayerOverlay(
                     .border(1.dp, glassBorder, RoundedCornerShape(22.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
-                // Seek bar with scrubbing state
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
@@ -386,7 +423,7 @@ fun VideoPlayerOverlay(
                 ) {
                     OverlayIconButton(
                         icon = Icons.Default.LockOpen,
-                        contentDescription = "Lock controls",
+                        contentDescription = stringResource(R.string.player_lock_controls),
                         testTag = "lock_screen_button",
                         onClick = onToggleLock
                     )
@@ -403,17 +440,22 @@ fun VideoPlayerOverlay(
                     ) {
                         Icon(
                             Icons.Default.AspectRatio,
-                            contentDescription = "Aspect ratio",
+                            contentDescription = stringResource(R.string.player_aspect_ratio),
                             tint = secondary,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(Modifier.width(5.dp))
-                        Text(aspectRatio.displayName, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            aspectRatioLabel(aspectRatio),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
 
                     OverlayIconButton(
                         icon = Icons.Default.PictureInPicture,
-                        contentDescription = "Picture-in-picture",
+                        contentDescription = stringResource(R.string.player_pip),
                         testTag = "pip_button",
                         onClick = { onUserInteraction(); onTogglePip() }
                     )

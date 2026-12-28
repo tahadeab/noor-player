@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,177 +13,192 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.db.MediaItemEntity
-import com.example.ui.theme.MXAmberAccent
-import com.example.ui.theme.MXEmeraldAccent
-import com.example.ui.theme.MXIndigoAccent
-import com.example.ui.theme.MXRoseAccent
+import com.example.ui.components.MediaPermissionPrompt
 
-data class FolderSummary(
+private data class FolderSummary(
     val folderName: String,
     val count: Int,
-    val totalSize: Long,
-    val latestVideo: MediaItemEntity?
-)
-
-private val folderAccents = listOf(
-    MXIndigoAccent,
-    MXAmberAccent,
-    MXEmeraldAccent,
-    MXRoseAccent
+    val totalSize: Long
 )
 
 @Composable
 fun LocalFoldersScreen(
     videos: List<MediaItemEntity>,
     onFolderClick: (String) -> Unit,
-    formatSize: (Long) -> String
+    hasPermission: Boolean,
+    isScanning: Boolean,
+    onRequestPermission: () -> Unit,
+    onRescan: () -> Unit
 ) {
-    val folderMap = videos.groupBy { it.folderName }.map { (folder, list) ->
-        FolderSummary(
-            folderName = folder,
-            count = list.size,
-            totalSize = list.sumOf { it.fileSize },
-            latestVideo = list.maxByOrNull { it.dateAdded }
+    if (!hasPermission) {
+        MediaPermissionPrompt(
+            isScanning = isScanning,
+            onRequestPermission = onRequestPermission
         )
-    }.sortedBy { it.folderName }
+        return
+    }
 
-    if (folderMap.isEmpty()) {
+    val folders = videos
+        .groupBy { it.folderName }
+        .map { (folder, list) ->
+            FolderSummary(
+                folderName = folder,
+                count = list.size,
+                totalSize = list.sumOf { it.fileSize }
+            )
+        }
+        .sortedBy { it.folderName.lowercase() }
+
+    if (folders.isEmpty()) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(24.dp)
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                        .size(72.dp)
+                        .clip(CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.FolderOpen,
-                        contentDescription = "No folders",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(40.dp)
-                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = CircleShape,
+                        modifier = Modifier.size(72.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Outlined.FolderOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(34.dp)
+                            )
+                        }
+                    }
                 }
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(16.dp))
                 Text(
-                    text = "No video folders found",
+                    text = if (isScanning) stringResource(R.string.rescanning) else stringResource(R.string.no_folders_title),
                     style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Folders appear here once videos are added.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (!isScanning) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.no_folders_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+                IconButton(onClick = onRescan, enabled = !isScanning) {
+                    Icon(
+                        imageVector = Icons.Outlined.Refresh,
+                        contentDescription = stringResource(R.string.rescan),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
         return
     }
 
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 156.dp),
-        contentPadding = PaddingValues(12.dp),
-        modifier = Modifier
-            .fillMaxSize()
-            .testTag("folders_grid")
-    ) {
-        itemsIndexed(folderMap) { index, summary ->
-            val accentColor = when {
-                summary.folderName.contains("Camera", ignoreCase = true) -> MXIndigoAccent
-                summary.folderName.contains("WhatsApp", ignoreCase = true) -> MXAmberAccent
-                summary.folderName.contains("Download", ignoreCase = true) -> MXEmeraldAccent
-                else -> folderAccents[index % folderAccents.size]
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier
-                    .padding(6.dp)
-                    .fillMaxWidth()
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
-                    .clickable { onFolderClick(summary.folderName) }
-                    .testTag("folder_card_${summary.folderName}")
-            ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(accentColor.copy(alpha = 0.32f), accentColor.copy(alpha = 0.10f))
+    Column(modifier = Modifier.fillMaxSize()) {
+        if (isScanning) {
+            Text(
+                text = stringResource(R.string.rescanning),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 160.dp),
+            contentPadding = PaddingValues(12.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag("folders_grid")
+        ) {
+            items(folders, key = { it.folderName }) { summary ->
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier
+                        .padding(6.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { onFolderClick(summary.folderName) }
+                        .testTag("folder_card_${summary.folderName}")
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.size(42.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Folder,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                        modifier = Modifier.size(22.dp)
                                     )
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
+                                }
+                            }
+                            Spacer(modifier = Modifier.weight(1f))
                             Icon(
-                                imageVector = Icons.Default.Folder,
-                                contentDescription = summary.folderName,
-                                tint = accentColor,
-                                modifier = Modifier.size(26.dp)
+                                imageVector = Icons.Outlined.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Icon(
-                            imageVector = Icons.Default.ChevronRight,
-                            contentDescription = "Open",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
-                        )
-                    }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                    Text(
-                        text = summary.folderName,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Spacer(modifier = Modifier.height(5.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = "${summary.count} video${if (summary.count > 1) "s" else ""}",
-                            fontSize = 12.sp,
-                            color = accentColor,
-                            fontWeight = FontWeight.SemiBold
+                            text = summary.folderName,
+                            fontWeight = FontWeight.SemiBold,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+
+                        Spacer(modifier = Modifier.height(4.dp))
+
                         Text(
-                            text = " • ${formatSize(summary.totalSize)}",
-                            fontSize = 12.sp,
+                            text = pluralStringResource(R.plurals.count_videos, summary.count, summary.count),
+                            style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

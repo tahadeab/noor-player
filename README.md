@@ -14,7 +14,7 @@
 
 A feature-rich offline-first **Android media player** built with **Kotlin**, **Jetpack Compose**, **Media3 (ExoPlayer)** and **Room**.
 
-It plays local videos and audio, supports network streams, subtitles, gesture controls, a private vault and an audio equalizer — all in a modern Material 3 interface with six themes.
+It plays local videos and audio, supports network streams, subtitles, gesture controls, a private vault and an audio equalizer — all in a clean Material 3 interface with three themes and full Arabic/English localization.
 
 ---
 
@@ -29,8 +29,12 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 - ⚡ Playback speed control (0.25×–2×)
 - 🌐 Network streaming via a URL dialog (`NetworkStreamDialog`)
 - 💬 Multi-audio and subtitle selector, subtitle delay and local `.srt` loading
-- ✂️ Built-in video trimmer dialog and file info dialog
+- ✂️ File info dialog with real file properties
 - ⏯️ Resume from last position (persisted to Room every 2 seconds and on exit)
+
+### Library & localization
+- Real on-device media scanning through MediaStore (videos and music), with runtime media permission prompt and rescan
+- Full Arabic (RTL) and English UI with an in-app language switcher (System / English / العربية)
 
 ### Gesture controls
 - Swipe left for brightness, swipe right for volume (0–200% with loudness boost), horizontal swipe to seek, double-tap to skip ±10 s — all with a live **Gesture HUD**
@@ -40,11 +44,11 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 - 🎬 **All Videos** screen with All / Favorites / Continue watching filters
 - 🔎 Instant search and sorting (newest, name, largest file, longest duration)
 - 🔐 **Private vault** with PIN, hidden media and one-tap lock
-- 💜 Favorites, move to vault, trim, file info and delete actions from the overflow menu
-- 🌐 Curated online streams list
+- 💜 Favorites, move to vault, file info and delete actions from the overflow menu
+- 🌐 Network streams list that keeps only the links you add
 
 ### UI / UX
-- 🎨 Six themes: Sophisticated Dark, Classic Dark, AMOLED Black, Cyber Cyan, Sunset Gold, Classic Light
+- 🎨 Three calm themes: Dark, AMOLED Black and Light
 - ⌨️ Material 3 typography scale and 10-foot-friendly player overlay
 - 🧭 Glass-style player controls with auto-hide, screen lock and aspect-ratio cycling
 - 💾 Theme, decoder and equalizer preset are **persisted** across launches

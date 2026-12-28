@@ -18,9 +18,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.update.UpdateInfo
 import com.example.data.update.UpdateManager
 import kotlinx.coroutines.launch
@@ -43,26 +45,32 @@ fun UpdateAvailableDialog(
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val installPermissionText = stringResource(R.string.update_dialog_install_permission)
+    val downloadingText = stringResource(R.string.update_dialog_downloading)
+    val openingText = stringResource(R.string.update_dialog_opening)
+    val installerErrorText = stringResource(R.string.update_dialog_installer_error)
+    val downloadFailedText = stringResource(R.string.update_dialog_download_failed)
+
     fun downloadAndInstall() {
         if (busy) return
         if (!manager.canInstallPackages()) {
-            error = "Allow \"Install unknown apps\" for Noor Player, then tap Update again."
+            error = installPermissionText
             manager.openInstallPermissionSettings()
             return
         }
         busy = true
         error = null
-        status = "Downloading update…"
+        status = downloadingText
         progress = 0
         scope.launch {
             val result = manager.downloadApk(info) { progress = it }
             result.onSuccess { apk ->
-                status = "Opening installer…"
+                status = openingText
                 runCatching { manager.installApk(apk) }
-                    .onFailure { error = it.message ?: "Could not open the installer." }
+                    .onFailure { error = it.message ?: installerErrorText }
                 busy = false
             }.onFailure {
-                error = it.message ?: "Download failed."
+                error = it.message ?: downloadFailedText
                 busy = false
             }
         }
@@ -70,11 +78,11 @@ fun UpdateAvailableDialog(
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Update available", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.update_dialog_title), fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
                 Text(
-                    "Noor Player ${info.version} (you have $currentVersion)",
+                    stringResource(R.string.update_dialog_version, info.version, currentVersion),
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 14.sp
                 )
@@ -102,11 +110,17 @@ fun UpdateAvailableDialog(
         },
         confirmButton = {
             TextButton(onClick = { downloadAndInstall() }, enabled = !busy) {
-                Text(if (error != null) "Retry" else "Update now")
+                Text(
+                    stringResource(
+                        if (error != null) R.string.update_dialog_retry else R.string.update_dialog_update_now
+                    )
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss, enabled = !busy) { Text("Later") }
+            TextButton(onClick = onDismiss, enabled = !busy) {
+                Text(stringResource(R.string.update_dialog_later))
+            }
         }
     )
 }
