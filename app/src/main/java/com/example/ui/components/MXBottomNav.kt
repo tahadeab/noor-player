@@ -1,15 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Folder as FolderFilled
-import androidx.compose.material.icons.filled.LibraryMusic as LibraryMusicFilled
-import androidx.compose.material.icons.filled.Settings as SettingsFilled
-import androidx.compose.material.icons.filled.VideoLibrary as VideoLibraryFilled
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LibraryMusic
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,11 +27,11 @@ enum class MXNavTab(
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
-    FOLDERS(R.string.nav_folders, FolderFilled, Icons.Outlined.Folder, "nav_folders_tab"),
-    ALL_VIDEOS(R.string.nav_videos, VideoLibraryFilled, Icons.Outlined.VideoLibrary, "nav_all_videos_tab"),
-    ONLINE(R.string.nav_streams, Icons.Outlined.Language, Icons.Outlined.Language, "nav_online_tab"),
-    MUSIC(R.string.nav_music, LibraryMusicFilled, Icons.Outlined.LibraryMusic, "nav_music_tab"),
-    SETTINGS(R.string.nav_settings, SettingsFilled, Icons.Outlined.Settings, "nav_settings_tab")
+    FOLDERS(R.string.nav_folders, Icons.Filled.Folder, Icons.Filled.Folder, "nav_folders_tab"),
+    ALL_VIDEOS(R.string.nav_videos, Icons.Filled.VideoLibrary, Icons.Filled.VideoLibrary, "nav_all_videos_tab"),
+    ONLINE(R.string.nav_streams, Icons.Filled.Language, Icons.Filled.Language, "nav_online_tab"),
+    MUSIC(R.string.nav_music, Icons.Filled.LibraryMusic, Icons.Filled.LibraryMusic, "nav_music_tab"),
+    SETTINGS(R.string.nav_settings, Icons.Filled.Settings, Icons.Filled.Settings, "nav_settings_tab")
 }
 
 @Composable
