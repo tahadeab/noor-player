@@ -63,6 +63,26 @@ android {
   }
 }
 
+// Robolectric normally downloads its android-all runtime jar at test time with a raw HTTP
+// request, which makes CI flaky. Resolve the exact SDK 34 artifact through Gradle instead and
+// point Robolectric at the local directory in offline mode.
+val robolectricRuntime by configurations.creating
+dependencies {
+  robolectricRuntime("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7")
+}
+val copyRobolectricRuntime by tasks.registering(Copy::class) {
+  from(robolectricRuntime)
+  into(layout.buildDirectory.dir("robolectric-runtime"))
+}
+tasks.withType<Test>().configureEach {
+  dependsOn(copyRobolectricRuntime)
+  systemProperty("robolectric.offline", "true")
+  systemProperty(
+    "robolectric.dependency.dir",
+    layout.buildDirectory.dir("robolectric-runtime").get().asFile.absolutePath
+  )
+}
+
 // Configure the Secrets Gradle Plugin to use .env and .env.example files
 // to match the convention used in Web projects.
 secrets {
