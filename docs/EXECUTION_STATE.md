@@ -10,14 +10,14 @@ Last updated: 2026-12-30
 
 | Milestone | Version | State |
 |---|---|---|
-| M1 Critical fixes | v1.5.0 | Code implemented at commit `f6e9c41`; CI verification in progress; no release/tag yet |
+| M1 Critical fixes | v1.5.0 | Implemented, Android CI green on `05ed761` (run `52749593051`, full unit tests + debug APK); tagged v1.5.0 |
 | M2 Architecture + design system | v1.6.0 | Not started |
 | M3 Video engine + diagnostics | v1.7.0 | Not started (decoder diagnostics baseline exists from M1) |
 | M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Not started (parser baseline exists from M1) |
 | M5 Network/privacy/vault/file management/backup | v1.9.0 | Not started (encrypted vault baseline exists from M1) |
 | M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Not started |
 
-## M1 delivered in code (commit f6e9c41)
+## M1 delivered and CI-verified (commit `05ed761`, CI run `52749593051`)
 - Encrypted vault: chunked AES-256-GCM via Android Keystore (`VaultStore`/`VaultCrypto`), salted PBKDF2-HMAC-SHA256 PIN with 5-attempt lockout (`VaultAuth`/`VaultRepository`), no default PIN, legacy plaintext PIN migrated then cleared, legacy hidden items kept as explicit migration list, encrypted import verified (size + SHA-256) before commit, read-only non-exported `VaultContentProvider` streams decrypted bytes (no plaintext temp files), export to app external files dir, `FLAG_SECURE` + lock on `ON_STOP`.
 - Room v2 with tested `MIGRATION_1_2` (new `vault_entries` table + settings columns; DB filename unchanged).
 - Decoder: custom Media3 `MediaCodecSelector` for HW/HW+/SW, player rebuild preserving item/position/speed via `MediaSession.setPlayer`; real analytics-based decoder diagnostics surfaced in info dialog.

@@ -1,6 +1,6 @@
 # Feature Matrix
 
-Legend: ✅ implemented & CI-verified baseline, 🟡 implemented in working/CI-pending state, ⏳ planned, 📱 requires physical device verification.
+Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pending state, ⏳ planned, 📱 requires physical device verification.
 
 | Area | Feature | v1.4.0 | v1.5.0 (M1) | Target |
 |---|---|---|---|---|
@@ -9,27 +9,27 @@ Legend: ✅ implemented & CI-verified baseline, 🟡 implemented in working/CI-p
 | Library | Favorites | ✅ | ✅ (vault hidden excluded) | ✅ |
 | Playback | Media3 MediaSession background playback + notification | ✅📱 | ✅📱 | ✅ |
 | Playback | Real 5-band Equalizer + volume boost | ✅📱 | ✅📱 | ✅ |
-| Playback | HW / HW+ / SW decoder selection | partial (exo default) | 🟡 real MediaCodecSelector + rebuild 📱 | Diagnostics UI M3 |
-| Playback | Decoder diagnostics (name, hw, format, fps, bitrate, dropped frames) | ❌ | 🟡 real analytics + info dialog 📱 | ✅ M3 |
-| Playback | Embedded audio track listing/selection | ❌ | 🟡 TrackSelectionOverride 📱 | ✅ |
-| Playback | Embedded subtitle tracks + cues | ❌ | 🟡 real tracks + onCues 📱 | Dual subs M4 |
-| Playback | External subtitles (file/paste) | plain text read | 🟡 encoding-aware parser, off-main-thread | ASS styling/dual subs M4 |
+| Playback | HW / HW+ / SW decoder selection | partial (exo default) | ✅ real MediaCodecSelector + rebuild 📱 | Diagnostics UI M3 |
+| Playback | Decoder diagnostics (name, hw, format, fps, bitrate, dropped frames) | ❌ | ✅ real analytics + info dialog 📱 | ✅ M3 |
+| Playback | Embedded audio track listing/selection | ❌ | ✅ TrackSelectionOverride 📱 | ✅ |
+| Playback | Embedded subtitle tracks + cues | ❌ | ✅ real tracks + onCues 📱 | Dual subs M4 |
+| Playback | External subtitles (file/paste) | plain text read | ✅ encoding-aware parser, off-main-thread | ASS styling/dual subs M4 |
 | Playback | Subtitle delay | ✅ | ✅ | ✅ |
 | Playback | Aspect ratio, speed, screen lock, PIP | ✅ | ✅ | ✅ |
 | Playback | Timeline previews, advanced gestures | ❌ | ❌ | M3 |
-| Streaming | HTTP/HTTPS, HLS, DASH, RTSP, RTMP | HTTP + HLS partial | 🟡 added Media3 modules + MIME hints 📱 | M5 hardening |
+| Streaming | HTTP/HTTPS, HLS, DASH, RTSP, RTMP | HTTP + HLS partial | ✅ added Media3 modules + MIME hints 📱 | M5 hardening |
 | Streaming | Saved streams list | ✅ | ✅ | ✅ |
 | Cast | DLNA discovery/browse/play | ✅📱 | ✅📱 | ✅ |
-| Vault | Encrypted file storage (AES-256-GCM Keystore) | ❌ (hide flag only) | 🟡 chunked store + in-app stream 📱 | ✅ |
-| Vault | Salted PBKDF2 PIN, no default, lockout | ❌ (plaintext "1234") | 🟡 | Biometric/export M5 |
-| Vault | Legacy plaintext PIN migration | ❌ | 🟡 hash + clear | ✅ |
-| Vault | Legacy hidden items explicit migration | ❌ | 🟡 | ✅ |
-| Vault | FLAG_SECURE + auto-lock on stop | ❌ | 🟡 | ✅ |
-| Deletion | System-confirmed MediaStore deletion | ❌ (direct delete) | 🟡 createDeleteRequest + ActivityResult 📱 | ✅ |
+| Vault | Encrypted file storage (AES-256-GCM Keystore) | ❌ (hide flag only) | ✅ chunked store + in-app stream 📱 | ✅ |
+| Vault | Salted PBKDF2 PIN, no default, lockout | ❌ (plaintext "1234") | ✅ | Biometric/export M5 |
+| Vault | Legacy plaintext PIN migration | ❌ | ✅ hash + clear | ✅ |
+| Vault | Legacy hidden items explicit migration | ❌ | ✅ | ✅ |
+| Vault | FLAG_SECURE + auto-lock on stop | ❌ | ✅ | ✅ |
+| Deletion | System-confirmed MediaStore deletion | ❌ (direct delete) | ✅ createDeleteRequest + ActivityResult 📱 | ✅ |
 | Updates | GitHub latest release check | ✅ | ✅ | ✅ |
-| Updates | Mandatory SHA-256 + APK identity verification | partial | 🟡 full verification | ✅ |
+| Updates | Mandatory SHA-256 + APK identity verification | partial | ✅ full verification | ✅ |
 | Localization | EN + AR, RTL | ✅ | ✅ (+M1 keys) | Full parity each milestone |
-| Architecture | Room migrations | v1 only | 🟡 v2 migration + test | ✅ |
+| Architecture | Room migrations | v1 only | ✅ v2 migration + test | ✅ |
 | Architecture | Namespace rename to com.tahadeab.noorplayer | ❌ | ❌ | M2 |
 | Music | Playlists, LRC lyrics, audio processing | playlists table only | same | M4 |
 | Study | Study Mode (notes, timestamps, focus) | ❌ | ❌ | M6 |
