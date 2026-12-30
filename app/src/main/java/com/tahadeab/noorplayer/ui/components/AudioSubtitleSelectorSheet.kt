@@ -6,7 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +43,7 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Tab
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,12 +74,14 @@ import kotlinx.coroutines.launch
 fun AudioSubtitleSelectorSheet(
     availableSubtitles: List<SubtitleTrack>,
     selectedSubtitle: SubtitleTrack?,
+    secondarySubtitle: SubtitleTrack? = null,
     subtitleDelayMs: Long,
     availableAudioTracks: List<AudioTrackInfo>,
     selectedAudioTrack: AudioTrackInfo?,
     volumePercent: Int,
     initialTabIndex: Int = 0,
     onSelectSubtitle: (SubtitleTrack?) -> Unit,
+    onSelectSecondarySubtitle: (SubtitleTrack?) -> Unit = {},
     onLoadLocalSrt: (String, String) -> Unit = { _, _ -> },
     onLoadLocalSubtitleBytes: (String, ByteArray) -> Unit = { _, _ -> },
     onAdjustSubtitleDelay: (Long) -> Unit,
@@ -248,6 +254,38 @@ fun AudioSubtitleSelectorSheet(
                         Icon(Icons.Default.PostAdd, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(stringResource(R.string.tracks_paste_srt), fontSize = 13.sp)
+                    }
+                }
+
+                val dualCandidates = availableSubtitles.filter { it.srtLines.isNotEmpty() }
+                if (dualCandidates.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.tracks_secondary_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        FilterChip(
+                            selected = secondarySubtitle == null,
+                            onClick = { onSelectSecondarySubtitle(null) },
+                            label = { Text(stringResource(R.string.tracks_secondary_off), fontSize = 12.sp) },
+                            modifier = Modifier.testTag("secondary_subtitle_off")
+                        )
+                        dualCandidates.forEach { track ->
+                            FilterChip(
+                                selected = secondarySubtitle?.id == track.id,
+                                onClick = { onSelectSecondarySubtitle(track) },
+                                label = { Text(track.name, fontSize = 12.sp, maxLines = 1) },
+                                modifier = Modifier.testTag("secondary_subtitle_${track.id}")
+                            )
+                        }
                     }
                 }
 

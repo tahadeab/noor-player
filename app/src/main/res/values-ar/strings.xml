@@ -422,4 +422,17 @@
     <string name="library_open_vault">فتح الخزنة الخاصة</string>
     <string name="delete">حذف</string>
     <string name="favorite_remove">إزالة من المفضلة</string>
+    <string name="player_stats_title">إحصاءات التشغيل</string>
+    <string name="player_speed_boost_badge">سرعة 2×</string>
+    <string name="stats_decoder">المُفكّك</string>
+    <string name="stats_hardware">عتادي</string>
+    <string name="stats_software">برمجي</string>
+    <string name="stats_format">الصيغة</string>
+    <string name="stats_fps">معدل الإطارات</string>
+    <string name="stats_bitrate">معدل البت</string>
+    <string name="stats_dropped">الإطارات المُسقطة</string>
+    <string name="tracks_secondary_subtitle">الترجمة الثانية (ترجمتان معًا)</string>
+    <string name="tracks_secondary_off">إيقاف</string>
+    <string name="music_lyrics">الكلمات</string>
+    <string name="music_lyrics_change">اختر ملف ‎.lrc‎ آخر</string>
 </resources>

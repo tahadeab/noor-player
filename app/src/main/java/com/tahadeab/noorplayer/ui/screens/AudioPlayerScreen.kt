@@ -1,6 +1,8 @@
 package com.tahadeab.noorplayer.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.RepeatOne
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LibraryMusic
@@ -47,10 +50,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -61,7 +66,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.playback.lyrics.LrcDocument
+import com.tahadeab.noorplayer.playback.lyrics.LrcParser
+import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
 import com.tahadeab.noorplayer.ui.components.MediaPermissionPrompt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 
 @Composable
@@ -84,6 +95,34 @@ fun AudioPlayerScreen(
     var showFullAudioPlayer by remember { mutableStateOf(false) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) } // 0 off, 1 all, 2 one
+    var lrcDocument by remember { mutableStateOf<LrcDocument?>(null) }
+    var lyricsForTrackId by remember { mutableStateOf<String?>(null) }
+    var showLyrics by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val lrcPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                }
+                if (bytes != null && bytes.isNotEmpty()) {
+                    val parsed = withContext(Dispatchers.Default) {
+                        LrcParser.parse(SubtitleParser.decodeBytes(bytes))
+                    }
+                    if (parsed.lines.isNotEmpty()) {
+                        lrcDocument = parsed
+                        lyricsForTrackId = activeAudio?.id
+                        showLyrics = true
+                    }
+                }
+            }
+        }
+    }
+    fun pickLyrics() {
+        lrcPicker.launch(arrayOf("*/*"))
+    }
+    val activeLyrics = lrcDocument?.takeIf { lyricsForTrackId == activeAudio?.id }
 
     BackHandler(enabled = showFullAudioPlayer) {
         showFullAudioPlayer = false
@@ -387,6 +426,19 @@ fun AudioPlayerScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(modifier = Modifier.weight(1f))
+                        IconButton(
+                            onClick = {
+                                if (activeLyrics != null) showLyrics = !showLyrics else pickLyrics()
+                            },
+                            modifier = Modifier.testTag("music_lyrics_button")
+                        ) {
+                            Icon(
+                                Icons.Filled.Subtitles,
+                                contentDescription = stringResource(R.string.music_lyrics),
+                                tint = if (showLyrics && activeLyrics != null) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         IconButton(onClick = onOpenEqualizer) {
                             Icon(
                                 Icons.Outlined.GraphicEq,
@@ -398,6 +450,51 @@ fun AudioPlayerScreen(
 
                     Spacer(modifier = Modifier.weight(0.6f))
 
+                    if (showLyrics && activeLyrics != null) {
+                        val activeIndex = activeLyrics.activeLineIndex(currentPosMs)
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(240.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainer)
+                                .padding(10.dp)
+                                .testTag("music_lyrics_panel")
+                        ) {
+                            val heading = listOfNotNull(activeLyrics.title, activeLyrics.artist).joinToString(" — ")
+                            if (heading.isNotBlank()) {
+                                Text(
+                                    text = heading,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                            }
+                            LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                                items(activeLyrics.lines.size) { index ->
+                                    val line = activeLyrics.lines[index]
+                                    val isActive = index == activeIndex
+                                    Text(
+                                        text = line.text,
+                                        textAlign = TextAlign.Center,
+                                        fontSize = if (isActive) 17.sp else 14.sp,
+                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isActive) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .clickable { onSeek((line.timeMs + activeLyrics.offsetMs).coerceAtLeast(0L)) }
+                                            .padding(vertical = 6.dp, horizontal = 8.dp)
+                                    )
+                                }
+                            }
+                            TextButton(onClick = { pickLyrics() }) {
+                                Text(stringResource(R.string.music_lyrics_change), fontSize = 12.sp)
+                            }
+                        }
+                    } else {
                     Box(
                         modifier = Modifier
                             .size(220.dp)
@@ -411,6 +508,7 @@ fun AudioPlayerScreen(
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(88.dp)
                         )
+                    }
                     }
 
                     Spacer(modifier = Modifier.weight(0.7f))

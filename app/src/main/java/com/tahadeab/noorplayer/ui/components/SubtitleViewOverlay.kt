@@ -2,6 +2,9 @@ package com.tahadeab.noorplayer.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,20 +27,23 @@ fun SubtitleViewOverlay(
     fontSizeSp: Int = 18,
     textColorHex: String = "#FFFFFF",
     bgColorHex: String = "#80000000",
-    embeddedText: String = ""
+    embeddedText: String = "",
+    secondarySubtitleTrack: SubtitleTrack? = null
 ) {
-    val text: String? = when {
-        subtitleTrack == null -> null
-        subtitleTrack.srtLines.isNotEmpty() -> {
-            val adjustedPos = currentPositionMs - delayMs - subtitleTrack.delayMs
-            subtitleTrack.srtLines.firstOrNull { line ->
+    fun resolve(track: SubtitleTrack?): String? = when {
+        track == null -> null
+        track.srtLines.isNotEmpty() -> {
+            val adjustedPos = currentPositionMs - delayMs - track.delayMs
+            track.srtLines.firstOrNull { line ->
                 adjustedPos in line.startTimeMs..line.endTimeMs
             }?.text
         }
-        !subtitleTrack.isExternal -> embeddedText.takeIf { it.isNotBlank() }
+        !track.isExternal -> embeddedText.takeIf { it.isNotBlank() }
         else -> null
     }
-    if (text.isNullOrBlank()) return
+    val text = resolve(subtitleTrack)
+    val secondaryText = resolve(secondarySubtitleTrack)
+    if (text.isNullOrBlank() && secondaryText.isNullOrBlank()) return
 
     val parsedTextColor = try {
         Color(android.graphics.Color.parseColor(textColorHex))
@@ -56,18 +62,38 @@ fun SubtitleViewOverlay(
             .padding(bottom = 60.dp, start = 32.dp, end = 32.dp),
         contentAlignment = Alignment.BottomCenter
     ) {
-        Box(
-            modifier = Modifier
-                .background(parsedBgColor, shape = RoundedCornerShape(8.dp))
-                .padding(horizontal = 14.dp, vertical = 6.dp)
-        ) {
-            Text(
-                text = text,
-                color = parsedTextColor,
-                fontSize = fontSizeSp.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!text.isNullOrBlank()) {
+                Box(
+                    modifier = Modifier
+                        .background(parsedBgColor, shape = RoundedCornerShape(8.dp))
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                ) {
+                    Text(
+                        text = text,
+                        color = parsedTextColor,
+                        fontSize = fontSizeSp.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+            if (!secondaryText.isNullOrBlank()) {
+                if (!text.isNullOrBlank()) Spacer(Modifier.height(4.dp))
+                Box(
+                    modifier = Modifier
+                        .background(parsedBgColor.copy(alpha = 0.82f), shape = RoundedCornerShape(8.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = secondaryText,
+                        color = parsedTextColor.copy(alpha = 0.92f),
+                        fontSize = (fontSizeSp - 3).coerceAtLeast(11).sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }

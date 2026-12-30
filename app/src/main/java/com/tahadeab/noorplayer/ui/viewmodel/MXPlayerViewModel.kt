@@ -396,6 +396,9 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     private val _selectedSubtitle = MutableStateFlow<SubtitleTrack?>(null)
     val selectedSubtitle: StateFlow<SubtitleTrack?> = _selectedSubtitle.asStateFlow()
 
+    private val _secondarySubtitle = MutableStateFlow<SubtitleTrack?>(null)
+    val secondarySubtitle: StateFlow<SubtitleTrack?> = _secondarySubtitle.asStateFlow()
+
     private val _subtitleDelayMs = MutableStateFlow(0L)
     val subtitleDelayMs: StateFlow<Long> = _subtitleDelayMs.asStateFlow()
 
@@ -473,6 +476,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
         _availableSubtitles.value = emptyList()
         _selectedSubtitle.value = null
+        _secondarySubtitle.value = null
         _embeddedCueText.value = ""
         _availableAudioTracks.value = emptyList()
         _selectedAudioTrack.value = null
@@ -611,6 +615,11 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     fun toggleScreenLock() {
         _isScreenLocked.value = !_isScreenLocked.value
+    }
+
+    /** Chooses a second, independently rendered subtitle track (dual subtitles). */
+    fun selectSecondarySubtitle(track: SubtitleTrack?) {
+        _secondarySubtitle.value = track
     }
 
     fun selectSubtitle(track: SubtitleTrack?) {

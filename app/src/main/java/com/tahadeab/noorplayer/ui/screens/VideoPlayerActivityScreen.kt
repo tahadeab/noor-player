@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +58,7 @@ import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.model.AspectRatioType
 import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.model.SubtitleTrack
+import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
 import com.tahadeab.noorplayer.playback.TimelinePreviewCache
 import com.tahadeab.noorplayer.ui.components.GestureHUDOverlay
 import com.tahadeab.noorplayer.ui.components.SubtitleViewOverlay
@@ -92,9 +94,11 @@ fun VideoPlayerActivityScreen(
     brightnessPercent: Float,
     isScreenLocked: Boolean,
     subtitleTrack: SubtitleTrack?,
+    secondarySubtitleTrack: SubtitleTrack? = null,
     subtitleDelayMs: Long,
     embeddedSubtitleText: String = "",
     inPipMode: Boolean = false,
+    diagnostics: DecoderDiagnosticsState? = null,
     onTogglePlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekByOffset: (Long) -> Unit,
@@ -133,6 +137,11 @@ fun VideoPlayerActivityScreen(
     var hudSeekTargetTimeText by remember { mutableStateOf<String?>(null) }
     var doubleTapRewind by remember { mutableStateOf(false) }
     var doubleTapForward by remember { mutableStateOf(false) }
+    var isSpeedBoosting by remember { mutableStateOf(false) }
+    var speedBeforeBoost by remember { mutableStateOf(1f) }
+    val latestIsPlaying by rememberUpdatedState(isPlaying)
+    val latestSpeed by rememberUpdatedState(playbackSpeed)
+    val latestOnSpeedSelected by rememberUpdatedState(onSpeedSelected)
     var resumedBannerText by remember { mutableStateOf<String?>(null) }
 
     fun markInteraction() {
@@ -236,6 +245,25 @@ fun VideoPlayerActivityScreen(
                     return@pointerInput
                 }
                 detectTapGestures(
+                    onPress = {
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            if (isSpeedBoosting) {
+                                isSpeedBoosting = false
+                                latestOnSpeedSelected(speedBeforeBoost)
+                            }
+                        }
+                    },
+                    onLongPress = {
+                        if (latestIsPlaying && latestSpeed < 2f && !isSpeedBoosting) {
+                            speedBeforeBoost = latestSpeed
+                            isSpeedBoosting = true
+                            latestOnSpeedSelected(2f)
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                            markInteraction()
+                        }
+                    },
                     onTap = {
                         interactionTick++
                         isOverlayVisible = !isOverlayVisible
@@ -358,9 +386,29 @@ fun VideoPlayerActivityScreen(
         SubtitleViewOverlay(
             currentPositionMs = currentPositionMs,
             subtitleTrack = subtitleTrack,
+            secondarySubtitleTrack = secondarySubtitleTrack,
             delayMs = subtitleDelayMs,
             embeddedText = embeddedSubtitleText
         )
+
+        if (isSpeedBoosting) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 20.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha = 0.72f))
+                    .padding(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.player_speed_boost_badge),
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            }
+        }
 
         // Gesture HUDs
         GestureHUDOverlay(
@@ -461,6 +509,7 @@ fun VideoPlayerActivityScreen(
             onScrubbingChanged = { isScrubbing = it },
                 previewKey = mediaItem.uri,
                 previewLoader = { pos -> previewCache.frameAt(pos) },
+                diagnostics = diagnostics,
             onTogglePlayPause = {
                 markInteraction()
                 onTogglePlayPause()

@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.model.AspectRatioType
 import com.tahadeab.noorplayer.data.model.DecoderType
+import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
 
 @Composable
 fun aspectRatioLabel(type: AspectRatioType): String = stringResource(
@@ -110,9 +111,11 @@ fun VideoPlayerOverlay(
     onScrubbingChanged: (Boolean) -> Unit = {},
     previewKey: Any? = null,
     previewLoader: suspend (Long) -> Bitmap? = { null },
+    diagnostics: DecoderDiagnosticsState? = null,
     formatTime: (Long) -> String
 ) {
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showStats by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
     val scrubPreview by produceState<Bitmap?>(initialValue = null, scrubPositionMs, previewKey) {
         val pos = scrubPositionMs
@@ -309,6 +312,55 @@ fun VideoPlayerOverlay(
                                 onOpenAudioSubSheet()
                             },
                             modifier = Modifier.testTag("audio_track_button")
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.player_stats_title), color = Color.White) },
+                            leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = Color.White) },
+                            onClick = {
+                                showMoreMenu = false
+                                showStats = !showStats
+                                onUserInteraction()
+                            },
+                            modifier = Modifier.testTag("player_stats_button")
+                        )
+                    }
+                }
+            }
+
+            if (showStats && diagnostics != null) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 72.dp, end = 12.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color.Black.copy(alpha = 0.72f))
+                        .border(1.dp, glassBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
+                        .testTag("player_stats_panel")
+                ) {
+                    val dec = diagnostics.decoderName ?: "—"
+                    val hw = when (diagnostics.decoderHardwareAccelerated) {
+                        true -> stringResource(R.string.stats_hardware)
+                        false -> stringResource(R.string.stats_software)
+                        null -> "—"
+                    }
+                    val format = diagnostics.videoMimeType ?: "—"
+                    val res = if (diagnostics.width > 0 && diagnostics.height > 0) "${diagnostics.width}×${diagnostics.height}" else "—"
+                    val fps = if (diagnostics.frameRate > 0f) String.format(java.util.Locale.US, "%.1f fps", diagnostics.frameRate) else "—"
+                    val bitrate = if (diagnostics.bitrate > 0) "${diagnostics.bitrate / 1000} kbps" else "—"
+                    listOf(
+                        stringResource(R.string.player_stats_title) to "",
+                        stringResource(R.string.stats_decoder) to "$dec ($hw)",
+                        stringResource(R.string.stats_format) to "$format · $res",
+                        stringResource(R.string.stats_fps) to fps,
+                        stringResource(R.string.stats_bitrate) to bitrate,
+                        stringResource(R.string.stats_dropped) to diagnostics.droppedFrames.toString()
+                    ).forEach { (label, value) ->
+                        Text(
+                            text = if (value.isEmpty()) label else "$label: $value",
+                            color = Color.White.copy(alpha = if (value.isEmpty()) 0.9f else 0.78f),
+                            fontSize = 11.sp,
+                            fontWeight = if (value.isEmpty()) FontWeight.SemiBold else FontWeight.Normal
                         )
                     }
                 }

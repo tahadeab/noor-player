@@ -241,6 +241,7 @@ fun MXPlayerApp(
 
     val availableSubtitles by viewModel.availableSubtitles.collectAsState()
     val selectedSubtitle by viewModel.selectedSubtitle.collectAsState()
+    val secondarySubtitle by viewModel.secondarySubtitle.collectAsState()
     val subtitleDelayMs by viewModel.subtitleDelayMs.collectAsState()
     val availableAudio by viewModel.availableAudioTracks.collectAsState()
     val selectedAudio by viewModel.selectedAudioTrack.collectAsState()
@@ -390,9 +391,11 @@ fun MXPlayerApp(
             brightnessPercent = brightnessPercent,
             isScreenLocked = isScreenLocked,
             subtitleTrack = selectedSubtitle,
+            secondarySubtitleTrack = secondarySubtitle,
             subtitleDelayMs = subtitleDelayMs,
             embeddedSubtitleText = embeddedCueText,
             inPipMode = inPipMode,
+            diagnostics = decoderDiagnostics,
             onTogglePlayPause = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
             onSeekByOffset = { viewModel.seekByOffset(it) },
@@ -782,11 +785,13 @@ fun MXPlayerApp(
         AudioSubtitleSelectorSheet(
             availableSubtitles = availableSubtitles,
             selectedSubtitle = selectedSubtitle,
+            secondarySubtitle = secondarySubtitle,
             subtitleDelayMs = subtitleDelayMs,
             availableAudioTracks = availableAudio,
             selectedAudioTrack = selectedAudio,
             volumePercent = volumePercent,
             onSelectSubtitle = { viewModel.selectSubtitle(it) },
+            onSelectSecondarySubtitle = { viewModel.selectSecondarySubtitle(it) },
             onLoadLocalSrt = { name, content -> viewModel.loadLocalSrtFile(name, content) },
             onLoadLocalSubtitleBytes = { name, bytes -> viewModel.loadLocalSubtitleBytes(name, bytes) },
             onAdjustSubtitleDelay = { viewModel.adjustSubtitleDelay(it) },

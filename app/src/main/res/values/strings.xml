@@ -402,4 +402,17 @@
     <string name="library_open_vault">Open private vault</string>
     <string name="delete">Delete</string>
     <string name="favorite_remove">Remove from favorites</string>
+    <string name="player_stats_title">Playback stats</string>
+    <string name="player_speed_boost_badge">2× speed</string>
+    <string name="stats_decoder">Decoder</string>
+    <string name="stats_hardware">hardware</string>
+    <string name="stats_software">software</string>
+    <string name="stats_format">Format</string>
+    <string name="stats_fps">Frame rate</string>
+    <string name="stats_bitrate">Bitrate</string>
+    <string name="stats_dropped">Dropped frames</string>
+    <string name="tracks_secondary_subtitle">Second subtitle (dual subtitles)</string>
+    <string name="tracks_secondary_off">Off</string>
+    <string name="music_lyrics">Lyrics</string>
+    <string name="music_lyrics_change">Choose another .lrc file</string>
 </resources>
