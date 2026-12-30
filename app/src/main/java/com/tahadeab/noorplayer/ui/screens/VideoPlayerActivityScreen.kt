@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -99,6 +100,7 @@ fun VideoPlayerActivityScreen(
     embeddedSubtitleText: String = "",
     inPipMode: Boolean = false,
     diagnostics: DecoderDiagnosticsState? = null,
+    onOpenTranscript: (() -> Unit)? = null,
     onTogglePlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekByOffset: (Long) -> Unit,
@@ -510,6 +512,7 @@ fun VideoPlayerActivityScreen(
                 previewKey = mediaItem.uri,
                 previewLoader = { pos -> previewCache.frameAt(pos) },
                 diagnostics = diagnostics,
+                onOpenTranscript = onOpenTranscript,
             onTogglePlayPause = {
                 markInteraction()
                 onTogglePlayPause()

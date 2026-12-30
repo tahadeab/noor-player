@@ -415,4 +415,20 @@
     <string name="tracks_secondary_off">Off</string>
     <string name="music_lyrics">Lyrics</string>
     <string name="music_lyrics_change">Choose another .lrc file</string>
+    <string name="playlists_title">Playlists</string>
+    <string name="playlist_empty">No playlists yet. Create one below.</string>
+    <string name="playlist_play">Play playlist</string>
+    <string name="playlist_delete">Delete playlist</string>
+    <string name="playlist_new_hint">New playlist name</string>
+    <string name="playlist_create">Create playlist</string>
+    <string name="playlist_no_songs">No songs in this playlist yet.</string>
+    <string name="playlist_remove_song">Remove song</string>
+    <string name="playlist_add_to">Add to playlist</string>
+    <string name="player_transcript">Transcript</string>
+    <string name="transcript_title">Transcript</string>
+    <string name="transcript_empty">Load an external subtitle file (SRT/VTT/ASS) to see its transcript here.</string>
+    <string name="transcript_export_srt">Export SRT</string>
+    <string name="transcript_export_vtt">Export VTT</string>
+    <string name="transcript_exported">Saved to %1$s</string>
+    <string name="transcript_export_failed">Could not save the transcript</string>
 </resources>

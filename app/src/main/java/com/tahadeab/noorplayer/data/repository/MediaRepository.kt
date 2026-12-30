@@ -7,6 +7,8 @@ import com.tahadeab.noorplayer.data.db.AppDatabase
 import com.tahadeab.noorplayer.data.db.AppSettingsEntity
 import com.tahadeab.noorplayer.data.db.MediaDao
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.data.db.PlaylistEntity
+import com.tahadeab.noorplayer.data.db.PlaylistItemEntity
 import com.tahadeab.noorplayer.data.local.MediaStoreScanner
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
@@ -21,6 +23,31 @@ class MediaRepository(private val context: Context) {
     val vaultMedia: Flow<List<MediaItemEntity>> = dao.getVaultMedia()
     val favorites: Flow<List<MediaItemEntity>> = dao.getFavoriteMedia()
     val appSettings: Flow<AppSettingsEntity?> = dao.getAppSettingsFlow()
+    val playlists: Flow<List<PlaylistEntity>> = dao.getAllPlaylists()
+
+    suspend fun createPlaylist(name: String): Long {
+        val clean = name.trim().take(80)
+        if (clean.isEmpty()) return -1L
+        return dao.createPlaylist(PlaylistEntity(name = clean))
+    }
+
+    suspend fun deletePlaylist(playlistId: Long) {
+        dao.deletePlaylistItems(playlistId)
+        dao.deletePlaylist(playlistId)
+    }
+
+    suspend fun addToPlaylist(playlistId: Long, mediaId: String) {
+        dao.insertPlaylistItem(PlaylistItemEntity(playlistId = playlistId, mediaId = mediaId))
+    }
+
+    suspend fun removeFromPlaylist(playlistId: Long, mediaId: String) {
+        dao.removePlaylistItem(playlistId, mediaId)
+    }
+
+    suspend fun getPlaylistMediaOnce(playlistId: Long): List<MediaItemEntity> =
+        dao.getPlaylistMediaOnce(playlistId)
+
+    fun playlistItemCount(playlistId: Long): Flow<Int> = dao.getPlaylistItemCount(playlistId)
 
     /**
      * Creates the settings row if needed, migrates any legacy plaintext vault PIN to a salted

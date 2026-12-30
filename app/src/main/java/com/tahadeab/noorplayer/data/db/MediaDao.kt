@@ -101,4 +101,25 @@ interface MediaDao {
 
     @Query("DELETE FROM playlists WHERE playlistId = :playlistId")
     suspend fun deletePlaylist(playlistId: Long)
+
+    @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY id ASC")
+    fun getPlaylistItems(playlistId: Long): Flow<List<PlaylistItemEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertPlaylistItem(item: PlaylistItemEntity): Long
+
+    @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId AND mediaId = :mediaId")
+    suspend fun removePlaylistItem(playlistId: Long, mediaId: String)
+
+    @Query("DELETE FROM playlist_items WHERE playlistId = :playlistId")
+    suspend fun deletePlaylistItems(playlistId: Long)
+
+    @Query("SELECT m.* FROM media_items m INNER JOIN playlist_items pi ON m.id = pi.mediaId WHERE pi.playlistId = :playlistId ORDER BY pi.id ASC")
+    fun getPlaylistMedia(playlistId: Long): Flow<List<MediaItemEntity>>
+
+    @Query("SELECT m.* FROM media_items m INNER JOIN playlist_items pi ON m.id = pi.mediaId WHERE pi.playlistId = :playlistId ORDER BY pi.id ASC")
+    suspend fun getPlaylistMediaOnce(playlistId: Long): List<MediaItemEntity>
+
+    @Query("SELECT COUNT(*) FROM playlist_items WHERE playlistId = :playlistId")
+    fun getPlaylistItemCount(playlistId: Long): Flow<Int>
 }

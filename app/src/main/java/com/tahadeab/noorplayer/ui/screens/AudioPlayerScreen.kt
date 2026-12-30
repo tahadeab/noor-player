@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LibraryMusic
+import androidx.compose.material.icons.outlined.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -66,10 +67,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.data.db.PlaylistEntity
 import com.tahadeab.noorplayer.playback.lyrics.LrcDocument
 import com.tahadeab.noorplayer.playback.lyrics.LrcParser
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
+import com.tahadeab.noorplayer.ui.components.AddToPlaylistDialog
 import com.tahadeab.noorplayer.ui.components.MediaPermissionPrompt
+import com.tahadeab.noorplayer.ui.components.PlaylistsDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -90,9 +94,17 @@ fun AudioPlayerScreen(
     hasPermission: Boolean = true,
     isScanning: Boolean = false,
     onRequestPermission: () -> Unit = {},
-    onRescan: () -> Unit = {}
+    onRescan: () -> Unit = {},
+    playlists: List<PlaylistEntity> = emptyList(),
+    onCreatePlaylist: (String) -> Unit = {},
+    onDeletePlaylist: (Long) -> Unit = {},
+    onAddToPlaylist: (Long, String) -> Unit = { _, _ -> },
+    onRemoveFromPlaylist: (Long, String) -> Unit = { _, _ -> },
+    onLoadPlaylistSongs: (Long, (List<MediaItemEntity>) -> Unit) -> Unit = { _, _ -> }
 ) {
     var showFullAudioPlayer by remember { mutableStateOf(false) }
+    var showPlaylistsDialog by remember { mutableStateOf(false) }
+    var addToPlaylistFor by remember { mutableStateOf<MediaItemEntity?>(null) }
     var shuffleEnabled by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) } // 0 off, 1 all, 2 one
     var lrcDocument by remember { mutableStateOf<LrcDocument?>(null) }
@@ -207,6 +219,14 @@ fun AudioPlayerScreen(
                     )
                 }
                 TextButton(
+                    onClick = { showPlaylistsDialog = true },
+                    modifier = Modifier.testTag("music_playlists_button")
+                ) {
+                    Icon(Icons.Outlined.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.playlists_title))
+                }
+                TextButton(
                     onClick = onOpenEqualizer,
                     modifier = Modifier.testTag("music_equalizer_button")
                 ) {
@@ -279,6 +299,18 @@ fun AudioPlayerScreen(
                                     text = "${audio.resolution} · ${formatTime(audio.durationMs)}",
                                     fontSize = 12.sp,
                                     color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+
+                            IconButton(
+                                onClick = { addToPlaylistFor = audio },
+                                modifier = Modifier.testTag("audio_add_playlist_${audio.id}")
+                            ) {
+                                Icon(
+                                    Icons.Outlined.QueueMusic,
+                                    contentDescription = stringResource(R.string.playlist_add_to),
+                                    tint = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -609,5 +641,28 @@ fun AudioPlayerScreen(
                 }
             }
         }
+    }
+
+    if (showPlaylistsDialog) {
+        PlaylistsDialog(
+            playlists = playlists,
+            onLoadSongs = onLoadPlaylistSongs,
+            onPlaySong = { song ->
+                onPlayAudio(song)
+                showFullAudioPlayer = true
+            },
+            onCreate = onCreatePlaylist,
+            onDelete = onDeletePlaylist,
+            onRemoveFromPlaylist = onRemoveFromPlaylist,
+            onDismiss = { showPlaylistsDialog = false }
+        )
+    }
+
+    addToPlaylistFor?.let { song ->
+        AddToPlaylistDialog(
+            playlists = playlists,
+            onAdd = { playlistId -> onAddToPlaylist(playlistId, song.id) },
+            onDismiss = { addToPlaylistFor = null }
+        )
     }
 }

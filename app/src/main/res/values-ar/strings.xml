@@ -435,4 +435,20 @@
     <string name="tracks_secondary_off">إيقاف</string>
     <string name="music_lyrics">الكلمات</string>
     <string name="music_lyrics_change">اختر ملف ‎.lrc‎ آخر</string>
+    <string name="playlists_title">قوائم التشغيل</string>
+    <string name="playlist_empty">لا توجد قوائم بعد. أنشئ واحدة أدناه.</string>
+    <string name="playlist_play">تشغيل القائمة</string>
+    <string name="playlist_delete">حذف القائمة</string>
+    <string name="playlist_new_hint">اسم قائمة جديدة</string>
+    <string name="playlist_create">إنشاء القائمة</string>
+    <string name="playlist_no_songs">لا توجد أغانٍ في هذه القائمة بعد.</string>
+    <string name="playlist_remove_song">إزالة الأغنية</string>
+    <string name="playlist_add_to">إضافة إلى قائمة تشغيل</string>
+    <string name="player_transcript">النص المكتوب</string>
+    <string name="transcript_title">النص المكتوب</string>
+    <string name="transcript_empty">حمّل ملف ترجمة خارجيًا (SRT/VTT/ASS) لعرض نصه هنا.</string>
+    <string name="transcript_export_srt">تصدير SRT</string>
+    <string name="transcript_export_vtt">تصدير VTT</string>
+    <string name="transcript_exported">تم الحفظ في %1$s</string>
+    <string name="transcript_export_failed">تعذّر حفظ النص</string>
 </resources>

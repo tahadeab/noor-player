@@ -8,6 +8,7 @@ import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Environment
 import android.os.Bundle
 import android.util.Rational
 import android.view.WindowManager
@@ -37,6 +38,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -64,6 +66,7 @@ import com.tahadeab.noorplayer.ui.components.MXTopBar
 import com.tahadeab.noorplayer.ui.components.NetworkStreamDialog
 import com.tahadeab.noorplayer.ui.components.PlaybackSpeedSheet
 import com.tahadeab.noorplayer.ui.components.PrivateVaultDialog
+import com.tahadeab.noorplayer.ui.components.TranscriptSheet
 import com.tahadeab.noorplayer.ui.components.UpdateAvailableDialog
 import com.tahadeab.noorplayer.ui.components.VideoInfoDialog
 import com.tahadeab.noorplayer.ui.screens.AllVideosScreen
@@ -82,7 +85,11 @@ import com.tahadeab.noorplayer.ui.theme.NoorAppearance
 import com.tahadeab.noorplayer.ui.theme.NoorTheme
 import com.tahadeab.noorplayer.ui.viewmodel.DeleteOutcome
 import com.tahadeab.noorplayer.ui.viewmodel.MXPlayerViewModel
+import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
 import com.tahadeab.noorplayer.util.AppLocale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private const val REQUEST_MEDIA = 1002
 
@@ -268,6 +275,7 @@ fun MXPlayerApp(
 
     val favoriteVideos by viewModel.favoriteVideos.collectAsState()
     val homeSections by viewModel.homeSections.collectAsState()
+    val playlists by viewModel.playlists.collectAsState()
 
     var currentTab by remember { mutableStateOf(MXNavTab.HOME) }
     var librarySection by remember { mutableStateOf(LibrarySection.FOLDERS) }
@@ -336,6 +344,34 @@ fun MXPlayerApp(
 
     // DLNA / UPnP casting sheet.
     var showCastSheet by remember { mutableStateOf(false) }
+    var showTranscript by remember { mutableStateOf(false) }
+    val exportScope = rememberCoroutineScope()
+    val transcriptSavedTemplate = stringResource(R.string.transcript_exported)
+    val transcriptFailedText = stringResource(R.string.transcript_export_failed)
+    fun exportTranscript(format: String) {
+        val lines = selectedSubtitle?.srtLines ?: emptyList()
+        val baseName = (activeMediaItem?.title ?: "transcript")
+            .replace(Regex("[\\/:*?\"<>|]"), "_")
+            .take(80)
+            .ifBlank { "transcript" }
+        exportScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = java.io.File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "NoorTranscripts")
+                    if (!dir.exists()) dir.mkdirs()
+                    val file = java.io.File(dir, "$baseName.${format.lowercase()}")
+                    val content = if (format == "VTT") SubtitleParser.toVtt(lines) else SubtitleParser.toSrt(lines)
+                    file.writeText(content, Charsets.UTF_8)
+                    file.absolutePath
+                }
+            }
+            Toast.makeText(
+                context,
+                result.getOrNull()?.let { transcriptSavedTemplate.format(it) } ?: transcriptFailedText,
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     // Automatic update check against GitHub Releases (at most once every 12 hours).
     val updateManager = remember { UpdateManager(context) }
@@ -396,6 +432,7 @@ fun MXPlayerApp(
             embeddedSubtitleText = embeddedCueText,
             inPipMode = inPipMode,
             diagnostics = decoderDiagnostics,
+            onOpenTranscript = { showTranscript = true },
             onTogglePlayPause = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
             onSeekByOffset = { viewModel.seekByOffset(it) },
@@ -626,7 +663,13 @@ fun MXPlayerApp(
                                 hasPermission = hasAudioPermission,
                                 isScanning = isScanning,
                                 onRequestPermission = { requestMediaPermissions(includeAudio = true) },
-                                onRescan = { viewModel.refreshLibrary() }
+                                onRescan = { viewModel.refreshLibrary() },
+                                playlists = playlists,
+                                onCreatePlaylist = { viewModel.createPlaylist(it) },
+                                onDeletePlaylist = { viewModel.deletePlaylist(it) },
+                                onAddToPlaylist = { playlistId, mediaId -> viewModel.addToPlaylist(playlistId, mediaId) },
+                                onRemoveFromPlaylist = { playlistId, mediaId -> viewModel.removeFromPlaylist(playlistId, mediaId) },
+                                onLoadPlaylistSongs = { id, onLoaded -> viewModel.loadPlaylistSongs(id, onLoaded) }
                             )
 
                             MXNavTab.LIBRARY -> NoorLibraryScreen(
@@ -821,6 +864,21 @@ fun MXPlayerApp(
 
     if (showCastSheet) {
         CastSheet(onDismiss = { showCastSheet = false })
+    }
+
+    if (showTranscript) {
+        TranscriptSheet(
+            title = selectedSubtitle?.name ?: activeMediaItem?.title.orEmpty(),
+            lines = selectedSubtitle?.srtLines ?: emptyList(),
+            delayMs = subtitleDelayMs,
+            onSeek = { target ->
+                viewModel.seekTo(target)
+                showTranscript = false
+            },
+            onExportSrt = { exportTranscript("SRT") },
+            onExportVtt = { exportTranscript("VTT") },
+            onDismiss = { showTranscript = false }
+        )
     }
 
     availableUpdate?.let { info ->
