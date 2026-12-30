@@ -57,6 +57,7 @@ import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.model.AspectRatioType
 import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.model.SubtitleTrack
+import com.tahadeab.noorplayer.playback.TimelinePreviewCache
 import com.tahadeab.noorplayer.ui.components.GestureHUDOverlay
 import com.tahadeab.noorplayer.ui.components.SubtitleViewOverlay
 import com.tahadeab.noorplayer.ui.components.VideoPlayerOverlay
@@ -116,6 +117,10 @@ fun VideoPlayerActivityScreen(
     val haptics = LocalHapticFeedback.current
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val safeDurationMs = durationMs.coerceAtLeast(1000L)
+    val previewCache = remember(mediaItem.uri) { TimelinePreviewCache(context, mediaItem.uri) }
+    DisposableEffect(previewCache) {
+        onDispose { previewCache.release() }
+    }
 
     var isOverlayVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
@@ -454,6 +459,8 @@ fun VideoPlayerActivityScreen(
             isScreenLocked = isScreenLocked,
             onUserInteraction = { interactionTick++ },
             onScrubbingChanged = { isScrubbing = it },
+                previewKey = mediaItem.uri,
+                previewLoader = { pos -> previewCache.frameAt(pos) },
             onTogglePlayPause = {
                 markInteraction()
                 onTogglePlayPause()

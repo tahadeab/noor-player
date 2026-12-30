@@ -3,6 +3,8 @@ package com.tahadeab.noorplayer.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import android.graphics.Bitmap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -46,12 +48,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -103,10 +108,16 @@ fun VideoPlayerOverlay(
     onBack: () -> Unit,
     onUserInteraction: () -> Unit = {},
     onScrubbingChanged: (Boolean) -> Unit = {},
+    previewKey: Any? = null,
+    previewLoader: suspend (Long) -> Bitmap? = { null },
     formatTime: (Long) -> String
 ) {
     var showMoreMenu by remember { mutableStateOf(false) }
     var scrubPositionMs by remember { mutableStateOf<Long?>(null) }
+    val scrubPreview by produceState<Bitmap?>(initialValue = null, scrubPositionMs, previewKey) {
+        val pos = scrubPositionMs
+        value = if (pos != null) previewLoader(pos) else null
+    }
 
     val glass = Color.White.copy(alpha = 0.12f)
     val glassBorder = Color.White.copy(alpha = 0.18f)
@@ -371,6 +382,42 @@ fun VideoPlayerOverlay(
                     .border(1.dp, glassBorder, RoundedCornerShape(22.dp))
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
+                scrubPositionMs?.let { pos ->
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp)
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(Color.Black.copy(alpha = 0.72f))
+                                .padding(6.dp)
+                        ) {
+                            scrubPreview?.let { bmp ->
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier
+                                        .width(148.dp)
+                                        .height(84.dp)
+                                        .clip(RoundedCornerShape(8.dp))
+                                )
+                                Spacer(Modifier.height(4.dp))
+                            }
+                            Text(
+                                text = formatTime(pos),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.fillMaxWidth()
