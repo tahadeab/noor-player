@@ -72,4 +72,23 @@ class SubtitleParserTest {
         assertTrue(vtt.startsWith("WEBVTT"))
         assertEquals(1, SubtitleParser.parseVtt(vtt).size)
     }
+
+    @Test
+    fun exportsAndReparsesSrtAndVtt() {
+        val lines = listOf(
+            com.tahadeab.noorplayer.data.model.SrtLine(1000L, 3500L, "مرحبا بالعالم"),
+            com.tahadeab.noorplayer.data.model.SrtLine(4000L, 6000L, "Second line")
+        )
+        val srt = SubtitleParser.toSrt(lines)
+        assertTrue(srt.contains("00:00:01,000 --> 00:00:03,500"))
+        val reparsedSrt = SubtitleParser.parseSrt(srt)
+        assertEquals(2, reparsedSrt.size)
+        assertEquals("مرحبا بالعالم", reparsedSrt[0].text)
+        assertEquals(4000L, reparsedSrt[1].startTimeMs)
+        val vtt = SubtitleParser.toVtt(lines)
+        assertTrue(vtt.startsWith("WEBVTT"))
+        val reparsedVtt = SubtitleParser.parseVtt(vtt)
+        assertEquals(2, reparsedVtt.size)
+        assertEquals("Second line", reparsedVtt[1].text)
+    }
 }

@@ -9,11 +9,11 @@ Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pe
 | Library | Favorites | ✅ | ✅ (vault hidden excluded) | ✅ |
 | Playback | Media3 MediaSession background playback + notification | ✅📱 | ✅📱 | ✅ |
 | Playback | Real 5-band Equalizer + volume boost | ✅📱 | ✅📱 | ✅ |
-| Playback | HW / HW+ / SW decoder selection | partial (exo default) | ✅ real MediaCodecSelector + rebuild 📱 | Diagnostics UI M3 |
+| Playback | HW / HW+ / SW decoder selection | partial (exo default) | ✅ real MediaCodecSelector + rebuild 📱 | Done M3: in-player stats panel |
 | Playback | Decoder diagnostics (name, hw, format, fps, bitrate, dropped frames) | ❌ | ✅ real analytics + info dialog 📱 | ✅ M3 |
 | Playback | Embedded audio track listing/selection | ❌ | ✅ TrackSelectionOverride 📱 | ✅ |
-| Playback | Embedded subtitle tracks + cues | ❌ | ✅ real tracks + onCues 📱 | Dual subs M4 |
-| Playback | External subtitles (file/paste) | plain text read | ✅ encoding-aware parser, off-main-thread | ASS styling/dual subs M4 |
+| Playback | Embedded subtitle tracks + cues | ❌ | ✅ real tracks + onCues 📱 | Done M4: secondary track stacked rendering |
+| Playback | External subtitles (file/paste) | plain text read | ✅ encoding-aware parser, off-main-thread | Done M4: ASS parsing + dual subs; ASS styling not applied |
 | Playback | Subtitle delay | ✅ | ✅ | ✅ |
 | Playback | Aspect ratio, speed, screen lock, PIP | ✅ | ✅ | ✅ |
 | Playback | Timeline previews, advanced gestures | ❌ | ❌ | M3 |
@@ -31,7 +31,7 @@ Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pe
 | Localization | EN + AR, RTL | ✅ | ✅ (+M1 keys) | Full parity each milestone |
 | Architecture | Room migrations | v1 only | ✅ v2 migration + test | ✅ |
 | Architecture | Namespace rename to com.tahadeab.noorplayer | ❌ | ❌ | M2 |
-| Music | Playlists, LRC lyrics, audio processing | playlists table only | same | M4 |
+| Music | Playlists, LRC lyrics, audio processing | playlists table only | same | Done M4: playlist CRUD, synced LRC lyrics; audio processing pending M5+ |
 | Study | Study Mode (notes, timestamps, focus) | ❌ | ❌ | M6 |
 | AI | On-device optional AI (translation/summary) | ❌ | ❌ | M6 |
 | Backup | Settings/vault backup & restore | ❌ | ❌ | M5 |

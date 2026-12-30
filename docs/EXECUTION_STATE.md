@@ -4,7 +4,7 @@ Last updated: 2026-12-30
 
 ## Release baseline
 - Latest published release: **v1.5.0** (`versionCode` 6, tag `v1.5.0`), signed release APK 21,026,339 bytes + `.sha256` published by Release run `52750129723`.
-- Working version: **v1.6.0** (`versionCode` 7), applicationId and namespace both `com.tahadeab.noorplayer`.
+- Working version: **v1.8.0** (`versionCode` 9), applicationId and namespace both `com.tahadeab.noorplayer`. v1.6.0 tagged and released (release run `52752659299` success, APK 21,549,623 bytes + `.sha256`).
 
 ## Milestones
 
@@ -12,8 +12,8 @@ Last updated: 2026-12-30
 |---|---|---|
 | M1 Critical fixes | v1.5.0 | Implemented, Android CI green on `05ed761` (run `52749593051`, full unit tests + debug APK); tagged v1.5.0 |
 | M2 Architecture + design system | v1.6.0 | Implemented and Android CI green on `8034d71` (run `52752247811`); tagged v1.6.0 |
-| M3 Video engine + diagnostics | v1.7.0 | In progress: diagnostics baseline (M1) + timeline seek previews implemented; advanced gestures/engine polish pending |
-| M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Not started (parser baseline exists from M1) |
+| M3 Video engine + diagnostics | v1.7.0 | Implemented in working tree and Android CI green (run `52754560937`); folded into v1.8.0 release |
+| M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Implemented and Android CI green (run `52754560937`, 24 unit tests); tagged v1.8.0 |
 | M5 Network/privacy/vault/file management/backup | v1.9.0 | Not started (encrypted vault baseline exists from M1) |
 | M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Not started |
 
@@ -36,6 +36,15 @@ Last updated: 2026-12-30
 - Settings search, accent presets, System/Dynamic themes.
 - Timeline previews for seek scrubbing (`TimelinePreviewCache`) with unit test for bucket quantisation.
 - Robolectric offline runtime resolved through Gradle (CI stable, no test-time downloads).
+
+## M3/M4 delivered (commit `d013210`, CI run `52754560937`)
+- Playback stats panel in the player menu bound to real `PlaybackDiagnostics` (decoder name, hw/sw, format, resolution, fps, bitrate, dropped frames).
+- Long-press 2x temporary speed boost with badge, haptic and restore-on-release.
+- Dual subtitles: secondary subtitle selection chips in the tracks sheet, stacked rendering in `SubtitleViewOverlay`.
+- Transcript sheet (`TranscriptSheet.kt`) with seek-on-tap and on-device SRT/VTT export to `Documents/NoorTranscripts` (no upload).
+- LRC parser (`playback/lyrics/LrcParser.kt`) + unit tests; synced lyrics panel in `AudioPlayerScreen`.
+- Music playlist CRUD + add/remove/play wired through DAO, repository, view model and `PlaylistsDialog.kt`; fixed mojibake separators in the music screen.
+- 24 unit tests green via CI, ROBOLECTRIC offline runtime.
 
 ## Blocked / pending manual verification
 - No local JDK/Android SDK/emulator: all compile/test verification is via GitHub Actions only.

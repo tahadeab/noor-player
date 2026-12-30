@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.8.0] - 2026-12-30
+
+### Video engine, diagnostics & gestures (M3)
+- In-player playback stats panel (decoder name, hardware/software, format and resolution, frame rate, bitrate, dropped frames) sourced from real Media3 analytics, toggled from the player menu.
+- Long-press anywhere on the video while playing temporarily boosts speed to 2× and restores the previous speed on release, with a visible badge and haptic feedback.
+- Timeline seek previews (from v1.6.0) wired into the player with bucket quantisation test coverage.
+
+### Subtitles, transcript & music (M4)
+- Dual subtitles: choose a second external subtitle track rendered under the primary one in the player.
+- Transcript sheet for the active external subtitle: timestamped lines, tap a line to seek, export as SRT or WebVTT to the app documents folder (user-shareable, no automatic upload).
+- LRC lyrics: encoding-aware LRC parser with timestamps, `[offset]`, `[ti]`/`[ar]` metadata and multiple timestamps per line; synced lyrics panel in the music player with active-line highlight, tap-to-seek and change-file action.
+- Music playlists: create/delete playlists, add songs from the audio list, open a playlist, play from it and remove songs; persisted through Room (`playlists`/`playlist_items`).
+- Added EN/AR strings for every new feature (full parity maintained).
+
 ## [v1.6.0] - 2026-12-30
 
 ### Design system & navigation (M2)

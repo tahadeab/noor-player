@@ -11,6 +11,7 @@ All automated tests run in GitHub Actions `Android CI` via the full `gradle test
 | `security/VaultAuthTest` | JUnit | PBKDF2 salted derive/verify, distinct salt, PIN validation | ✅ M1 |
 | `data/db/DatabaseMigrationTest` | Robolectric (API 34) | raw v1 SQLite DB → `MIGRATION_1_2` → data preserved, new settings defaults, `vault_entries` schema | ✅ M1 |
 | `playback/TimelinePreviewCacheTest` | JUnit | seek-preview time quantisation | ✅ M2 |
+| `playback/lyrics/LrcParserTest` | JUnit | 3 tests: LRC timestamps, multiple timestamps, metadata/offset, active line boundaries, empty input | ✅ M4 |
 | `ExampleRobolectricTest` | Robolectric | app name resolves to Noor Player | ✅ existing |
 | `ExampleUnitTest` | JUnit | basic arithmetic | ✅ existing |
 | `GreetingScreenshotTest` | Roborazzi | theme screenshot | ✅ existing |
@@ -30,3 +31,4 @@ All automated tests run in GitHub Actions `Android CI` via the full `gradle test
 - v1.4.0: Android CI run `52229805435` success; Release run `52230218555` success.
 - v1.5.0 M1 (commit `05ed761`): Android CI run `52749593051` success (debug build + full unit tests). v1.5.0 release run `52750129723` success.
 - v1.6.0 M2 (commit `8034d71`): Android CI run `52752247811` success (Robolectric offline runtime).
+- v1.8.0 M3/M4 (commit `d013210`): Android CI run `52754560937` success, 24 unit tests (incl. LrcParserTest and SRT/VTT export round-trip).
