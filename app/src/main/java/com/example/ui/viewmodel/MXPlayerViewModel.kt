@@ -147,7 +147,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
                             else -> if (fmt.channelCount > 0) "${fmt.channelCount} ch" else ""
                         }
                         val bitrate = if (fmt.bitRate > 0) "${fmt.bitRate / 1000} kbps" else ""
-                        val info = AudioTrackInfo(id, name, language, channels, bitrate)
+                        val info = AudioTrackInfo(id, name, language, channels, bitRate = bitrate)
                         audio.add(info)
                         audioRefs[id] = TrackRef(group, ti)
                         if (group.isTrackSelected(ti)) selectedAudioId = id

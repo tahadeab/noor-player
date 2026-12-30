@@ -235,8 +235,9 @@ class UpdateManager(private val context: Context) {
                 currentInfo.versionCode.toLong()
             }
             if (archiveCode <= currentCode) error("Update version code is not newer")
-            if (archive.applicationInfo != null &&
-                (archive.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            val appInfo = archive.applicationInfo
+            if (appInfo != null &&
+                (appInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
             ) {
                 error("Debug builds cannot be installed as production updates")
             }
