@@ -301,6 +301,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val appSettings: StateFlow<AppSettingsEntity?> = repository.appSettings
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val playlists: StateFlow<List<com.tahadeab.noorplayer.data.db.PlaylistEntity>> = repository.playlists
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -325,7 +326,6 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
             onLoaded(repository.getPlaylistMediaOnce(playlistId))
         }
     }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     val hasVaultPin: StateFlow<Boolean> = repository.appSettings
         .map { vaultRepository.isPinConfigured(it) }
