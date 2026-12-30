@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.6.0] - 2026-12-30
+
+### Design system & navigation (M2)
+- Introduced the Noor Design System: violet/cyan calm palette, bundled IBM Plex Sans Arabic (SIL OFL 1.1, Arabic + Latin), Material 3 typography tuned for bilingual RTL/LTR, reusable `Noor*` components (section header, empty state, chip, search field, media card, switch row, icon button).
+- Five appearance modes: System, Dark, AMOLED Black, Light, Dynamic color (Android 12+), plus six accent presets (Violet, Cyan, Emerald, Amber, Rose, Sky) stored locally.
+- New four-destination navigation: Home, Videos, Music, Library, with a bottom bar on phones and a navigation rail on tablets/wide screens (≥ 840 dp).
+- Home screen built from real library data: Continue watching, Recently added, Continue listening and Quick actions (streams, vault, rescan, cast, settings), with per-section visibility toggles persisted in app settings and reset to default.
+- Library hub combining Folders, Streams, Favorites and the Vault entry point.
+- Settings reorganised with search filtering, appearance/accent pickers, playback, audio/equalizer, library permissions, updates and about.
+- Renamed Kotlin namespace/package from `com.example` to `com.tahadeab.noorplayer`; `applicationId` and Room database name `mx_player_db` unchanged, so upgrades keep data.
+
+### Playback
+- Seek bar scrubbing now shows an on-device timeline preview frame (MediaMetadataRetriever, IO dispatcher, in-memory 24-frame LRU, no disk writes) with the target timestamp; unsupported/live sources fall back to the time label.
+
+### CI
+- Robolectric SDK 34 runtime is resolved through Gradle and tests run in Robolectric offline mode, removing fragile test-time Maven downloads from CI.
+
 ## [v1.5.0] - 2026-12-30
 
 ### Security

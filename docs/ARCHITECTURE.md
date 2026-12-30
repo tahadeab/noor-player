@@ -40,5 +40,5 @@ MainActivity (Compose host, navigation, dialogs, permissions, updates)
 - Release updates: mandatory `.sha256`, package name, newer version code/name, non-debuggable, certificate digest match.
 
 ## Planned M2 restructuring
-- Rename Kotlin namespace/package from `com.example` to `com.tahadeab.noorplayer` while keeping `applicationId` and database name `mx_player_db` (no data loss).
+- Kotlin namespace/package renamed from `com.example` to `com.tahadeab.noorplayer` (M2, done) while keeping `applicationId` and database name `mx_player_db` (no data loss).
 - Introduce `Noor*` design system components and theme tokens, 4 primary destinations (Home, Videos, Music, Library), Home sections driven by `homeSections`, tablet navigation rail/two-pane layout, categorized searchable settings.

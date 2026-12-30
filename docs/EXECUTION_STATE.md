@@ -3,16 +3,16 @@
 Last updated: 2026-12-30
 
 ## Release baseline
-- Latest published release: **v1.4.0** (`versionCode` 5), green CI and signed release APK with `.sha256`.
-- Working version: **v1.5.0** (`versionCode` 6), applicationId `com.tahadeab.noorplayer`, namespace still `com.example`.
+- Latest published release: **v1.5.0** (`versionCode` 6, tag `v1.5.0`), signed release APK 21,026,339 bytes + `.sha256` published by Release run `52750129723`.
+- Working version: **v1.6.0** (`versionCode` 7), applicationId and namespace both `com.tahadeab.noorplayer`.
 
 ## Milestones
 
 | Milestone | Version | State |
 |---|---|---|
 | M1 Critical fixes | v1.5.0 | Implemented, Android CI green on `05ed761` (run `52749593051`, full unit tests + debug APK); tagged v1.5.0 |
-| M2 Architecture + design system | v1.6.0 | Not started |
-| M3 Video engine + diagnostics | v1.7.0 | Not started (decoder diagnostics baseline exists from M1) |
+| M2 Architecture + design system | v1.6.0 | Implemented and Android CI green on `8034d71` (run `52752247811`); tagged v1.6.0 |
+| M3 Video engine + diagnostics | v1.7.0 | In progress: diagnostics baseline (M1) + timeline seek previews implemented; advanced gestures/engine polish pending |
 | M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Not started (parser baseline exists from M1) |
 | M5 Network/privacy/vault/file management/backup | v1.9.0 | Not started (encrypted vault baseline exists from M1) |
 | M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Not started |
@@ -27,6 +27,15 @@ Last updated: 2026-12-30
 - Streaming: HLS/DASH/RTSP/RTMP Media3 modules and MIME hints for `.m3u8`, `.mpd`, `rtsp://`, `rtmp://`.
 - Updates: mandatory SHA-256 file, package name, newer versionCode/versionName, non-debuggable, signing-certificate match enforced before installer.
 - CI: full unit test suite without allowlist/retry; release workflow refuses to publish without signing secrets and verifies signature/package id.
+
+## M2 delivered (commit `8034d71`, CI run `52752247811`)
+- Namespace/package renamed to `com.tahadeab.noorplayer`; applicationId and `mx_player_db` unchanged.
+- Noor Design System (`ui/theme/Color.kt`, `Type.kt`, `Theme.kt`), bundled IBM Plex Sans Arabic fonts (OFL text in `docs/fonts/`), `Noor*` components in `ui/components/NoorComponents.kt`.
+- 4-tab navigation (Home / Videos / Music / Library) with `NoorBottomBar` and `NoorNavigationRail` (wide layout ≥ 840 dp, two-pane shell).
+- `NoorHomeScreen` from real data with customizable persisted sections; `NoorLibraryScreen` (Folders/Streams/Favorites/Vault).
+- Settings search, accent presets, System/Dynamic themes.
+- Timeline previews for seek scrubbing (`TimelinePreviewCache`) with unit test for bucket quantisation.
+- Robolectric offline runtime resolved through Gradle (CI stable, no test-time downloads).
 
 ## Blocked / pending manual verification
 - No local JDK/Android SDK/emulator: all compile/test verification is via GitHub Actions only.

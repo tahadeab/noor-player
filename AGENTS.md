@@ -4,7 +4,7 @@ Guidance for coding agents working on this repository.
 
 ## Repository
 - Upstream: `tahadeab/noor-player` (never transfer or replace it; preserve Git history).
-- Local folder name `mx-player` and legacy `MX*` identifiers / `com.example` namespace are being migrated incrementally. Do **not** rename the Room database file (`mx_player_db`) or `applicationId` (`com.tahadeab.noorplayer`).
+- Local folder name `mx-player` and legacy `MX*` identifiers are being migrated incrementally; the Kotlin namespace is now `com.tahadeab.noorplayer`. Do **not** rename the Room database file (`mx_player_db`) or `applicationId` (`com.tahadeab.noorplayer`).
 - Git author for automated commits: `Taha Dhiab <tahadeab60@gmail.com>` (`git -c user.name=... -c user.email=...`).
 - Push identity: use a token from the `tahadeab` account; the default `gh` account may be `tahadeab-ai` and gets 403.
 
@@ -25,7 +25,7 @@ Guidance for coding agents working on this repository.
 - Physical-device verification (Samsung SM-N970U API 31, Galaxy Tab S8) is tracked as pending whenever no device is available.
 
 ## Architecture Map
-- `app/src/main/java/com/example/MainActivity.kt` — single-activity Compose host, navigation state, dialogs, permissions, update check.
+- `app/src/main/java/com/tahadeab/noorplayer/MainActivity.kt` — single-activity Compose host, navigation state, dialogs, permissions, update check.
 - `ui/viewmodel/MXPlayerViewModel.kt` — app state, MediaController connection, tracks/subtitles/decoder/vault/delete flows.
 - `playback/PlaybackService.kt` — Media3 `MediaSessionService` owning the single ExoPlayer, audio effects, decoder selector and diagnostics.
 - `playback/subtitles/SubtitleParser.kt` — SRT/VTT/ASS/SSA parser with encoding detection.

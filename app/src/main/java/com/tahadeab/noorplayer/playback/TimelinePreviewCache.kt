@@ -15,6 +15,8 @@ import kotlinx.coroutines.withContext
  * in-memory LRU cache; nothing is written to disk. Any failure (unsupported container, DRM,
  * live stream) simply returns null so the player falls back to the time label alone.
  */
+fun quantizePreviewTime(positionMs: Long): Long = (positionMs.coerceAtLeast(0L) / 250L) * 250L
+
 class TimelinePreviewCache(
     private val context: Context,
     private val uri: String,
@@ -36,7 +38,7 @@ class TimelinePreviewCache(
     suspend fun frameAt(positionMs: Long): Bitmap? = withContext(Dispatchers.IO) {
         if (positionMs < 0 || uri.startsWith("rtsp", true) || uri.startsWith("rtmp", true)) return@withContext null
         // Quantise to 250 ms buckets so scrubbing reuses cached frames.
-        val bucket = (positionMs / 250L) * 250L
+        val bucket = quantizePreviewTime(positionMs)
         cache.get(bucket)?.let { return@withContext it }
         val r = retriever ?: return@withContext null
         runCatching {
