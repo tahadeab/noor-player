@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.5.0] - 2026-12-30
+
+### Security
+- Replaced the hidden-flag vault with a real encrypted vault: chunked AES-256-GCM stored in app-private storage using an Android Keystore key; decrypted bytes are streamed to the in-app player through a non-exported read-only content provider with no plaintext temp files.
+- Vault PIN is now 4-8 digits stored as salted PBKDF2-HMAC-SHA256; the old hardcoded default PIN was removed, legacy plaintext PINs are migrated to a salted hash and cleared, and 5 failed attempts trigger a 30 s lockout with exponential backoff.
+- Vault screen blocks screenshots/recent previews (FLAG_SECURE) and locks when the app goes to the background.
+- Importing into the vault verifies the encrypted copy (size + SHA-256) before committing; the original file is deleted only after explicit confirmation using MediaStore.createDeleteRequest on Android 11+ and only after the system confirms.
+- Legacy hidden items are listed separately as "not encrypted" with explicit options to encrypt them into the vault or unhide them; nothing is silently moved or deleted.
+- In-app updates now require the release `.sha256` file and verify SHA-256, package name, newer version, non-debuggable flag and signing certificate before launching the installer.
+
+### Added
+- Real decoder selection (HW / HW+ / SW) via a Media3 MediaCodecSelector, rebuilding the player while preserving media, position, speed and play state.
+- Real decoder diagnostics in the file info dialog (active decoder name, hardware/software, format, resolution, fps, bitrate, dropped frames).
+- Real audio and subtitle track discovery/selection via TrackSelectionOverride and embedded subtitle cue rendering.
+- Encoding-aware offline subtitle parser for SRT, WebVTT, ASS/SSA (UTF-8/UTF-16/Windows-1256).
+- HLS, DASH, RTSP and RTMP playback modules and MIME hints for `.m3u8`, `.mpd`, `rtsp://` and `rtmp://`.
+- Room database v2 migration adding vault metadata and settings columns without losing existing data, with a migration test.
+- Baseline project documentation in `AGENTS.md` and `docs/`.
+
+### Changed
+- Deletion uses the Android 11+ system confirmation flow; saved streams are removed without touching the remote source.
+- CI runs the complete unit test suite (no allowlist/retry loop); release workflow refuses to publish without signing secrets and verifies signature and package id.
+
 ## [v1.4.0] - 2026-12-28
 
 ### Added

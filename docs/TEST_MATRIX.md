@@ -1,0 +1,30 @@
+# Test Matrix
+
+All automated tests run in GitHub Actions `Android CI` via the full `gradle testDebugUnitTest` suite (no allowlist, no retry loop). `Release APK` also runs the full unit suite before assembling a signed release.
+
+## Unit / Robolectric tests
+| Test | Type | Covers | State |
+|---|---|---|---|
+| `data/update/VersionUtilsTest` | JUnit | semver normalize/compare/isNewer | ✅ existing |
+| `DlnaParsingTest` | JUnit | SSDP/ContentDirectory/AVTransport XML parsing | ✅ existing |
+| `playback/subtitles/SubtitleParserTest` | JUnit | SRT BOM/CRLF, malformed skip, VTT tags/amp, ASS override tags, Windows-1256 Arabic, SRT/VTT export | 🟡 M1 |
+| `security/VaultAuthTest` | JUnit | PBKDF2 salted derive/verify, distinct salt, PIN validation | 🟡 M1 |
+| `data/db/DatabaseMigrationTest` | Robolectric (API 34) | raw v1 SQLite DB → `MIGRATION_1_2` → data preserved, new settings defaults, `vault_entries` schema | 🟡 M1 |
+| `ExampleRobolectricTest` | Robolectric | app name resolves to Noor Player | ✅ existing |
+| `ExampleUnitTest` | JUnit | basic arithmetic | ✅ existing |
+| `GreetingScreenshotTest` | Roborazzi | theme screenshot | ✅ existing |
+| `androidTest` instrumented | Espresso/Compose | basic app launch | not run in CI |
+
+## Not covered by automated tests (physical device required)
+- Hardware/software decoder switching and playback on real codecs (SM-N970U API 31, Galaxy Tab S8).
+- Android Keystore key generation/encryption/decryption and vault streaming playback.
+- `MediaStore.createDeleteRequest` system dialog and result.
+- `FLAG_SECURE` screenshot blocking and vault auto-lock.
+- Biometric prompt (planned M5).
+- DLNA casting against real renderers.
+- PIP, notification controls, lockscreen/headset controls.
+- In-app APK update download/verification/install flow.
+
+## CI verification log
+- v1.4.0: Android CI run `52229805435` success; Release run `52230218555` success.
+- v1.5.0 M1 (commit `f6e9c41`): CI status tracked in `docs/EXECUTION_STATE.md`.
