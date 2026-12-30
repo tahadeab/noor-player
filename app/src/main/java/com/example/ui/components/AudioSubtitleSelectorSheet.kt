@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.AudioTrackInfo
 import com.example.data.model.SubtitleTrack
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -75,6 +77,7 @@ fun AudioSubtitleSelectorSheet(
     initialTabIndex: Int = 0,
     onSelectSubtitle: (SubtitleTrack?) -> Unit,
     onLoadLocalSrt: (String, String) -> Unit = { _, _ -> },
+    onLoadLocalSubtitleBytes: (String, ByteArray) -> Unit = { _, _ -> },
     onAdjustSubtitleDelay: (Long) -> Unit,
     onSelectAudioTrack: (AudioTrackInfo?) -> Unit,
     onVolumeChange: (Int) -> Unit,
@@ -86,19 +89,21 @@ fun AudioSubtitleSelectorSheet(
     var pasteSrtName by remember { mutableStateOf("custom_subtitles.srt") }
 
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        uri?.let {
-            try {
-                val inputStream = context.contentResolver.openInputStream(it)
-                val text = inputStream?.bufferedReader()?.use { reader -> reader.readText() } ?: ""
-                val fileName = uri.lastPathSegment?.substringAfterLast("/") ?: "local_subtitles.srt"
-                if (text.isNotEmpty()) {
-                    onLoadLocalSrt(fileName, text)
+        uri?.let { picked ->
+            val fileName = picked.lastPathSegment?.substringAfterLast("/") ?: "local_subtitles.srt"
+            coroutineScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val bytes = runCatching {
+                    context.contentResolver.openInputStream(picked)?.use { it.readBytes() }
+                }.getOrNull()
+                if (bytes != null && bytes.isNotEmpty()) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                        onLoadLocalSubtitleBytes(fileName, bytes)
+                    }
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
             }
         }
     }

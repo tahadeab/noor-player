@@ -17,8 +17,8 @@ android {
     applicationId = "com.tahadeab.noorplayer"
     minSdk = 24
     targetSdk = 36
-    versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 5
-    versionName = (project.findProperty("versionName") as String?) ?: "1.4.0"
+    versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 6
+    versionName = (project.findProperty("versionName") as String?) ?: "1.5.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -103,6 +103,11 @@ dependencies {
   implementation(libs.androidx.media3.ui)
   implementation(libs.androidx.media3.common)
   implementation(libs.androidx.media3.session)
+  implementation(libs.androidx.media3.exoplayer.hls)
+  implementation(libs.androidx.media3.exoplayer.dash)
+  implementation(libs.androidx.media3.exoplayer.rtsp)
+  implementation(libs.androidx.media3.exoplayer.rtmp)
+  implementation(libs.androidx.biometric)
   implementation(libs.converter.moshi)
   implementation(libs.firebase.ai)
   // Uncomment to use Firestore:

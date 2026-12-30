@@ -49,5 +49,29 @@ data class AppSettingsEntity(
     val equalizerPreset: String = "Flat",
     val subtitleFontSizeSp: Int = 18,
     val subtitleTextColorHex: String = "#FFFFFF",
-    val subtitleBgColorHex: String = "#80000000"
+    val subtitleBgColorHex: String = "#80000000",
+    val vaultPinSalt: String = "",
+    val vaultPinHash: String = "",
+    val vaultAutoLockMinutes: Int = 5,
+    val vaultBiometricEnabled: Boolean = false,
+    val homeSections: String = "continue_watching,recently_added,continue_listening,quick_actions"
+)
+
+/**
+ * Metadata for a file stored encrypted inside the Noor vault. The encrypted bytes live in
+ * app-private storage and are never readable from MediaStore or other apps.
+ */
+@Entity(tableName = "vault_entries")
+data class VaultEntryEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val mimeType: String,
+    val fileName: String,
+    val sizeBytes: Long,
+    val durationMs: Long = 0L,
+    val isVideo: Boolean = true,
+    val originalUri: String? = null,
+    val sha256: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+    val originalDeleted: Boolean = false
 )

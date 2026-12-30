@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.db.MediaItemEntity
+import com.example.playback.DecoderDiagnosticsState
 import java.text.DateFormat
 import java.util.Date
 
@@ -32,6 +33,7 @@ fun VideoInfoDialog(
     item: MediaItemEntity,
     formatTime: (Long) -> String,
     formatSize: (Long) -> String,
+    diagnostics: DecoderDiagnosticsState? = null,
     onDismiss: () -> Unit
 ) {
     val addedText = remember(item.dateAdded) {
@@ -76,6 +78,30 @@ fun VideoInfoDialog(
                 }
                 if (addedText.isNotBlank()) {
                     InfoRow(stringResource(R.string.info_added), addedText)
+                }
+                if (diagnostics != null) {
+                    val decoderText = when {
+                        diagnostics.decoderName.isNullOrBlank() -> stringResource(R.string.decoder_unknown)
+                        diagnostics.decoderHardwareAccelerated == true ->
+                            diagnostics.decoderName + " • " + stringResource(R.string.decoder_hardware_yes)
+                        diagnostics.decoderHardwareAccelerated == false ->
+                            diagnostics.decoderName + " • " + stringResource(R.string.decoder_hardware_no)
+                        else -> diagnostics.decoderName
+                    }
+                    InfoRow(stringResource(R.string.decoder_active_label), decoderText)
+                    diagnostics.videoMimeType?.takeIf { it.isNotBlank() }?.let {
+                        InfoRow(stringResource(R.string.info_mime), it)
+                    }
+                    if (diagnostics.width > 0 && diagnostics.height > 0) {
+                        val fps = if (diagnostics.frameRate > 0f) String.format(java.util.Locale.US, " @ %.2f fps", diagnostics.frameRate) else ""
+                        InfoRow(stringResource(R.string.info_resolution), "${diagnostics.width}x${diagnostics.height}$fps")
+                    }
+                    if (diagnostics.bitrate > 0) {
+                        InfoRow("Bitrate", "${diagnostics.bitrate / 1000} kbps")
+                    }
+                    if (diagnostics.droppedFrames > 0) {
+                        InfoRow("Dropped frames", diagnostics.droppedFrames.toString())
+                    }
                 }
             }
         },

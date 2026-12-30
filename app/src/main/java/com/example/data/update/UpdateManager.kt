@@ -2,6 +2,8 @@ package com.example.data.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.Signature
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -131,8 +133,8 @@ class UpdateManager(private val context: Context) {
     }
 
     /**
-     * Downloads the APK to cacheDir/updates and verifies its SHA-256 when a
-     * checksum asset is available.
+     * Downloads the APK to cacheDir/updates and verifies SHA-256, package name, version code and
+     * signing certificate identity before it can be installed. The checksum file is mandatory.
      */
     suspend fun downloadApk(
         info: UpdateInfo,
@@ -204,6 +206,68 @@ class UpdateManager(private val context: Context) {
                 ?.takeIf { it.length == 64 && it.all { c -> c.isDigit() || c.lowercaseChar() in 'a'..'f' } }
         }
     }.getOrNull()
+
+    fun verifyDownloadedApk(file: File, info: UpdateInfo): Result<Unit> {
+        return runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                @Suppress("DEPRECATION")
+                PackageManager.GET_SIGNATURES
+            }
+            val archive = pm.getPackageArchiveInfo(file.absolutePath, flags)
+                ?: error("Downloaded file is not a valid APK")
+            if (archive.packageName != context.packageName) {
+                error("Update package name mismatch")
+            }
+            val currentInfo = pm.getPackageInfo(context.packageName, flags)
+            val archiveCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archive.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                archive.versionCode.toLong()
+            }
+            val currentCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                currentInfo.longVersionCode
+            } else {
+                @Suppress("DEPRECATION")
+                currentInfo.versionCode.toLong()
+            }
+            if (archiveCode <= currentCode) error("Update version code is not newer")
+            if (archive.applicationInfo != null &&
+                (archive.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            ) {
+                error("Debug builds cannot be installed as production updates")
+            }
+            val archiveCerts = signerDigests(archive, flags)
+            val currentCerts = signerDigests(currentInfo, flags)
+            if (archiveCerts.isEmpty() || currentCerts.isEmpty() || archiveCerts != currentCerts) {
+                error("Update signing identity does not match this installation")
+            }
+            if (!VersionUtils.isNewer(info.version, currentVersion)) {
+                error("Update version is not newer than the installed version")
+            }
+            Unit
+        }
+    }
+
+    private fun signerDigests(info: android.content.pm.PackageInfo, flags: Int): Set<String> {
+        val signatures: Array<Signature>? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signing = info.signingInfo
+            when {
+                signing == null -> null
+                signing.hasMultipleSigners() -> signing.apkContentsSigners
+                else -> signing.signingCertificateHistory
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures
+        }
+        return signatures.orEmpty().map { sig ->
+            MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+        }.toSet()
+    }
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

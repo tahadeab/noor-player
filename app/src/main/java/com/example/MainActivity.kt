@@ -10,10 +10,15 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.util.Rational
+import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -40,6 +45,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.db.VaultEntryEntity
 import com.example.data.model.DecoderType
 import com.example.data.update.UpdateInfo
 import com.example.data.update.UpdateManager
@@ -64,6 +70,7 @@ import com.example.ui.screens.PrivateVaultScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.VideoPlayerActivityScreen
 import com.example.ui.theme.MXPlayerTheme
+import com.example.ui.viewmodel.DeleteOutcome
 import com.example.ui.viewmodel.MXPlayerViewModel
 import com.example.util.AppLocale
 
@@ -156,6 +163,8 @@ fun MXPlayerApp(
     onAutoPipChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val deleteCancelledText = stringResource(R.string.delete_cancelled)
+    val deleteFailedText = stringResource(R.string.delete_failed)
 
     DisposableEffect(viewModel) {
         val host = context.findActivityOrNull() as? MainActivity
@@ -181,6 +190,7 @@ fun MXPlayerApp(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) viewModel.refreshLibrary()
+            if (event == Lifecycle.Event.ON_STOP) viewModel.lockVault()
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -221,6 +231,12 @@ fun MXPlayerApp(
     val equalizerGains by viewModel.equalizerGainsDb.collectAsState()
 
     val isVaultUnlocked by viewModel.isVaultUnlocked.collectAsState()
+    val hasVaultPin by viewModel.hasVaultPin.collectAsState()
+    val vaultEntries by viewModel.vaultEntries.collectAsState()
+    val vaultMessage by viewModel.vaultMessage.collectAsState()
+    val embeddedCueText by viewModel.embeddedCueText.collectAsState()
+    val pendingVaultOriginalDelete by viewModel.pendingVaultOriginalDelete.collectAsState()
+    val decoderDiagnostics by viewModel.decoderDiagnostics.collectAsState()
 
     // Modals
     val showInfoModal by viewModel.showInfoModal.collectAsState()
@@ -246,6 +262,53 @@ fun MXPlayerApp(
     // Private vault visibility (requires an unlocked session).
     var showVault by remember { mutableStateOf(false) }
     val vaultOpen = showVault && isVaultUnlocked
+
+    // Block screenshots / recent-app previews while the vault is open.
+    val hostActivity = context.findActivityOrNull() as? MainActivity
+    DisposableEffect(vaultOpen) {
+        if (vaultOpen) {
+            hostActivity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            hostActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        onDispose { hostActivity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+    }
+
+    var pendingSystemDelete by remember { mutableStateOf<Pair<com.example.data.db.MediaItemEntity, String?>?>(null) }
+    val deleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingSystemDelete
+        pendingSystemDelete = null
+        if (pending != null) {
+            if (result.resultCode == Activity.RESULT_OK) {
+                viewModel.onDeleteConfirmed(pending.first, pending.second)
+            } else {
+                viewModel.onDeleteCancelled()
+                Toast.makeText(context, deleteCancelledText, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    fun executeDelete(outcome: DeleteOutcome?) {
+        when (outcome) {
+            is DeleteOutcome.NeedsSystemConfirmation -> {
+                pendingSystemDelete = outcome.item to outcome.vaultEntryId
+                runCatching {
+                    deleteLauncher.launch(IntentSenderRequest.Builder(outcome.sender).build())
+                }.onFailure {
+                    pendingSystemDelete = null
+                    Toast.makeText(context, deleteFailedText, Toast.LENGTH_SHORT).show()
+                }
+            }
+            is DeleteOutcome.Failed -> {
+                Toast.makeText(context, deleteFailedText, Toast.LENGTH_SHORT).show()
+            }
+            else -> Unit
+        }
+    }
+
+    var pendingVaultDelete by remember { mutableStateOf<VaultEntryEntity?>(null) }
 
     // DLNA / UPnP casting sheet.
     var showCastSheet by remember { mutableStateOf(false) }
@@ -304,6 +367,7 @@ fun MXPlayerApp(
             isScreenLocked = isScreenLocked,
             subtitleTrack = selectedSubtitle,
             subtitleDelayMs = subtitleDelayMs,
+            embeddedSubtitleText = embeddedCueText,
             inPipMode = inPipMode,
             onTogglePlayPause = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
@@ -404,12 +468,20 @@ fun MXPlayerApp(
             ) {
                 if (vaultOpen) {
                     PrivateVaultScreen(
-                        vaultMedia = vaultMedia,
+                        encryptedItems = vaultEntries,
+                        legacyItems = vaultMedia,
                         isUnlocked = isVaultUnlocked,
+                        hasPin = hasVaultPin,
+                        message = vaultMessage,
                         onOpenPinDialog = { viewModel.openVaultPinDialog() },
                         onLockVault = { showVault = false; viewModel.lockVault() },
-                        onPlayVideo = { viewModel.playMedia(it) },
-                        onRemoveFromVault = { viewModel.removeFromVault(it) },
+                        onPlayEncrypted = { viewModel.playVaultEntry(it) },
+                        onPlayLegacy = { viewModel.playMedia(it) },
+                        onExportEncrypted = { viewModel.exportVaultEntry(it) },
+                        onDeleteEncrypted = { pendingVaultDelete = it },
+                        onMigrateLegacy = { viewModel.migrateLegacyHidden(it) },
+                        onUnhideLegacy = { viewModel.unhideLegacyItem(it) },
+                        onDismissMessage = { viewModel.clearVaultMessage() },
                         formatSize = { viewModel.formatFileSize(it) }
                     )
                 } else when (currentTab) {
@@ -510,14 +582,22 @@ fun MXPlayerApp(
     // --- OVERLAY DIALOGS & SHEETS ---
 
     pendingDelete?.let { item ->
+        val isStream = item.uri.startsWith("http", true) || item.uri.startsWith("rtsp", true) || item.uri.startsWith("rtmp", true)
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.delete_confirm_title)) },
-            text = { Text(stringResource(R.string.delete_confirm_desc, item.title)) },
+            text = {
+                Text(
+                    stringResource(
+                        if (isStream) R.string.delete_confirm_stream_desc else R.string.delete_confirm_desc,
+                        item.title
+                    )
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     pendingDelete = null
-                    viewModel.deleteMediaItem(item)
+                    executeDelete(viewModel.prepareDelete(item))
                 }) {
                     Text(stringResource(R.string.delete_confirm_action), color = MaterialTheme.colorScheme.error)
                 }
@@ -530,11 +610,58 @@ fun MXPlayerApp(
         )
     }
 
+    pendingVaultDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { pendingVaultDelete = null },
+            title = { Text(stringResource(R.string.vault_delete_confirm_title)) },
+            text = { Text(stringResource(R.string.vault_delete_confirm_desc, entry.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    pendingVaultDelete = null
+                    viewModel.deleteVaultEntry(entry)
+                }) {
+                    Text(stringResource(R.string.delete_confirm_action), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingVaultDelete = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
+
+    pendingVaultOriginalDelete?.let { original ->
+        AlertDialog(
+            onDismissRequest = {
+                viewModel.dismissVaultOriginalDelete()
+                },
+            title = { Text(stringResource(R.string.vault_import_original_title)) },
+            text = { Text(stringResource(R.string.vault_import_original_desc, original.title)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val outcome = viewModel.confirmDeleteVaultOriginal()
+                    executeDelete(outcome)
+                }) {
+                    Text(stringResource(R.string.vault_import_delete_original), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    viewModel.dismissVaultOriginalDelete()
+                }) {
+                    Text(stringResource(R.string.vault_import_keep_original))
+                }
+            }
+        )
+    }
+
     if (showInfoModal != null) {
         VideoInfoDialog(
             item = showInfoModal!!,
             formatTime = { viewModel.formatTimeMs(it) },
             formatSize = { viewModel.formatFileSize(it) },
+            diagnostics = decoderDiagnostics,
             onDismiss = { viewModel.closeVideoInfo() }
         )
     }
@@ -579,6 +706,7 @@ fun MXPlayerApp(
             volumePercent = volumePercent,
             onSelectSubtitle = { viewModel.selectSubtitle(it) },
             onLoadLocalSrt = { name, content -> viewModel.loadLocalSrtFile(name, content) },
+            onLoadLocalSubtitleBytes = { name, bytes -> viewModel.loadLocalSubtitleBytes(name, bytes) },
             onAdjustSubtitleDelay = { viewModel.adjustSubtitleDelay(it) },
             onSelectAudioTrack = { viewModel.selectAudioTrack(it) },
             onVolumeChange = { viewModel.setVolume(it) },
@@ -588,10 +716,17 @@ fun MXPlayerApp(
 
     if (showVaultPinDialog) {
         PrivateVaultDialog(
+            hasPin = hasVaultPin,
             onUnlock = { pin ->
-                val ok = viewModel.unlockVault(pin)
-                if (ok) showVault = true
-                ok
+                val check = viewModel.attemptUnlockVault(pin)
+                if (check is com.example.security.PinCheck.Ok) showVault = true
+                check
+            },
+            onCreatePin = { pin, onDone ->
+                viewModel.createVaultPin(pin) { ok ->
+                    if (ok) showVault = true
+                    onDone(ok)
+                }
             },
             onDismiss = { viewModel.closeVaultPinDialog() }
         )

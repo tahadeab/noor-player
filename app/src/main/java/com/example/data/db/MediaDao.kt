@@ -30,7 +30,32 @@ interface MediaDao {
     @Query("SELECT * FROM media_items WHERE isHiddenInVault = 1 ORDER BY dateAdded DESC")
     fun getVaultMedia(): Flow<List<MediaItemEntity>>
 
-    @Query("SELECT * FROM media_items WHERE isFavorite = 1 ORDER BY title ASC")
+    @Query("SELECT * FROM media_items WHERE isHiddenInVault = 1 ORDER BY dateAdded DESC")
+    suspend fun getLegacyHiddenOnce(): List<MediaItemEntity>
+
+    // Encrypted vault (v2)
+    @Query("SELECT * FROM vault_entries ORDER BY createdAt DESC")
+    fun getVaultEntries(): Flow<List<VaultEntryEntity>>
+
+    @Query("SELECT * FROM vault_entries WHERE id = :id LIMIT 1")
+    suspend fun getVaultEntryById(id: String): VaultEntryEntity?
+
+    @Query("SELECT * FROM vault_entries WHERE id = :id LIMIT 1")
+    fun getVaultEntryByIdSync(id: String): VaultEntryEntity?
+
+    @Query("SELECT * FROM vault_entries ORDER BY createdAt DESC")
+    suspend fun getVaultEntriesOnce(): List<VaultEntryEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertVaultEntry(entry: VaultEntryEntity)
+
+    @Query("DELETE FROM vault_entries WHERE id = :id")
+    suspend fun deleteVaultEntryById(id: String)
+
+    @Query("UPDATE vault_entries SET originalDeleted = :deleted WHERE id = :id")
+    suspend fun setVaultOriginalDeleted(id: String, deleted: Boolean)
+
+    @Query("SELECT * FROM media_items WHERE isFavorite = 1 AND isHiddenInVault = 0 ORDER BY title ASC")
     fun getFavoriteMedia(): Flow<List<MediaItemEntity>>
 
     @Query("SELECT * FROM media_items WHERE id = :id LIMIT 1")

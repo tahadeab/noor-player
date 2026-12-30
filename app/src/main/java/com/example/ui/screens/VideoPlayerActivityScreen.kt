@@ -92,6 +92,7 @@ fun VideoPlayerActivityScreen(
     isScreenLocked: Boolean,
     subtitleTrack: SubtitleTrack?,
     subtitleDelayMs: Long,
+    embeddedSubtitleText: String = "",
     inPipMode: Boolean = false,
     onTogglePlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
@@ -352,7 +353,8 @@ fun VideoPlayerActivityScreen(
         SubtitleViewOverlay(
             currentPositionMs = currentPositionMs,
             subtitleTrack = subtitleTrack,
-            delayMs = subtitleDelayMs
+            delayMs = subtitleDelayMs,
+            embeddedText = embeddedSubtitleText
         )
 
         // Gesture HUDs

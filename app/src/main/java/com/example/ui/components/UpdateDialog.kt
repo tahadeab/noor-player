@@ -64,7 +64,10 @@ fun UpdateAvailableDialog(
         progress = 0
         scope.launch {
             val result = manager.downloadApk(info) { progress = it }
-            result.onSuccess { apk ->
+            result.mapCatching { apk ->
+                manager.verifyDownloadedApk(apk, info).getOrThrow()
+                apk
+            }.onSuccess { apk ->
                 status = openingText
                 runCatching { manager.installApk(apk) }
                     .onFailure { error = it.message ?: installerErrorText }
@@ -72,8 +75,7 @@ fun UpdateAvailableDialog(
             }.onFailure {
                 error = it.message ?: downloadFailedText
                 busy = false
-            }
-        }
+            }        }
     }
 
     AlertDialog(

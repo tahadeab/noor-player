@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Visibility
@@ -45,39 +47,43 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.db.MediaItemEntity
+import com.example.data.db.VaultEntryEntity
 
 @Composable
 fun PrivateVaultScreen(
-    vaultMedia: List<MediaItemEntity>,
+    encryptedItems: List<VaultEntryEntity>,
+    legacyItems: List<MediaItemEntity>,
     isUnlocked: Boolean,
+    hasPin: Boolean,
+    message: String?,
     onOpenPinDialog: () -> Unit,
     onLockVault: () -> Unit,
-    onPlayVideo: (MediaItemEntity) -> Unit,
-    onRemoveFromVault: (MediaItemEntity) -> Unit,
+    onPlayEncrypted: (VaultEntryEntity) -> Unit,
+    onPlayLegacy: (MediaItemEntity) -> Unit,
+    onExportEncrypted: (VaultEntryEntity) -> Unit,
+    onDeleteEncrypted: (VaultEntryEntity) -> Unit,
+    onMigrateLegacy: (MediaItemEntity) -> Unit,
+    onUnhideLegacy: (MediaItemEntity) -> Unit,
+    onDismissMessage: () -> Unit,
     formatSize: (Long) -> String
 ) {
     if (!isUnlocked) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
-        ) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .widthIn(max = 340.dp)
-                    .padding(24.dp)
+                modifier = Modifier.widthIn(max = 340.dp).padding(24.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .size(72.dp)
                         .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.tertiaryContainer),
+                        .background(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Lock,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier.size(34.dp)
                     )
                 }
@@ -86,12 +92,13 @@ fun PrivateVaultScreen(
                     text = stringResource(R.string.vault_locked_title),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = stringResource(R.string.vault_locked_desc),
+                    text = stringResource(
+                        if (hasPin) R.string.vault_locked_desc_secure else R.string.vault_dialog_setup_desc
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -103,120 +110,181 @@ fun PrivateVaultScreen(
                 ) {
                     Icon(Icons.Outlined.LockOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.vault_unlock))
+                    Text(stringResource(if (hasPin) R.string.vault_unlock else R.string.vault_pin_create_action))
                 }
             }
         }
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-        ) {
-            Icon(
-                Icons.Outlined.LockOpen,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = pluralStringResource(R.plurals.count_private_items, vaultMedia.size, vaultMedia.size),
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(
-                onClick = onLockVault,
-                modifier = Modifier.testTag("lock_vault_now_button")
+    LazyColumn(
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize().testTag("vault_media_list")
+    ) {
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
             ) {
-                Text(stringResource(R.string.vault_lock))
+                Icon(
+                    Icons.Outlined.LockOpen,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.count_private_items,
+                        encryptedItems.size,
+                        encryptedItems.size
+                    ),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onLockVault, modifier = Modifier.testTag("lock_vault_now_button")) {
+                    Text(stringResource(R.string.vault_lock))
+                }
             }
         }
 
-        if (vaultMedia.isEmpty()) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(24.dp)
+        message?.let { msg ->
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { onDismissMessage() }
                 ) {
                     Text(
-                        text = stringResource(R.string.vault_empty_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.vault_empty_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center
+                        msg,
+                        modifier = Modifier.padding(12.dp),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                 }
             }
-            return
         }
 
-        LazyColumn(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("vault_media_list")
-        ) {
-            items(vaultMedia, key = { it.id }) { video ->
+        item {
+            Text(
+                text = stringResource(R.string.vault_encrypted_section),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+            )
+        }
+
+        if (encryptedItems.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.vault_empty_desc_secure),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+            }
+        }
+
+        items(encryptedItems, key = { "enc_${it.id}" }) { entry ->
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 72.dp, height = 52.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                            .clickable { onPlayEncrypted(entry) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.play),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            entry.title,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            "${entry.mimeType} · ${formatSize(entry.sizeBytes)}",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = { onExportEncrypted(entry) }) {
+                        Icon(
+                            Icons.Outlined.FileDownload,
+                            contentDescription = stringResource(R.string.vault_export_action),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onDeleteEncrypted(entry) }) {
+                        Icon(
+                            Icons.Outlined.Delete,
+                            contentDescription = stringResource(R.string.vault_delete_action),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        if (legacyItems.isNotEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.vault_legacy_section),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = 16.dp, bottom = 2.dp)
+                )
+            }
+            item {
+                Text(
+                    text = stringResource(R.string.vault_legacy_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            items(legacyItems, key = { "legacy_${it.id}" }) { item ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(16.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onPlayVideo(video) }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 72.dp, height = 52.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(R.string.play),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
+                            Text(item.title, fontWeight = FontWeight.Medium, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(
-                                video.title,
-                                fontWeight = FontWeight.Medium,
-                                fontSize = 14.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                "${video.resolution} · ${formatSize(video.fileSize)}",
+                                formatSize(item.fileSize),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { onRemoveFromVault(video) }) {
+                        TextButton(onClick = { onMigrateLegacy(item) }) {
+                            Text(stringResource(R.string.vault_migrate_action))
+                        }
+                        IconButton(onClick = { onUnhideLegacy(item) }) {
                             Icon(
                                 Icons.Outlined.Visibility,
                                 contentDescription = stringResource(R.string.vault_remove),

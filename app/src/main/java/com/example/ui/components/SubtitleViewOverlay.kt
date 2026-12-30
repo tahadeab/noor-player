@@ -23,47 +23,51 @@ fun SubtitleViewOverlay(
     delayMs: Long = 0L,
     fontSizeSp: Int = 18,
     textColorHex: String = "#FFFFFF",
-    bgColorHex: String = "#80000000"
+    bgColorHex: String = "#80000000",
+    embeddedText: String = ""
 ) {
-    if (subtitleTrack == null || subtitleTrack.srtLines.isEmpty()) return
+    val text: String? = when {
+        subtitleTrack == null -> null
+        subtitleTrack.srtLines.isNotEmpty() -> {
+            val adjustedPos = currentPositionMs - delayMs - subtitleTrack.delayMs
+            subtitleTrack.srtLines.firstOrNull { line ->
+                adjustedPos in line.startTimeMs..line.endTimeMs
+            }?.text
+        }
+        !subtitleTrack.isExternal -> embeddedText.takeIf { it.isNotBlank() }
+        else -> null
+    }
+    if (text.isNullOrBlank()) return
 
-    val adjustedPos = currentPositionMs - delayMs
-    val currentLine = subtitleTrack.srtLines.firstOrNull { line ->
-        adjustedPos in line.startTimeMs..line.endTimeMs
+    val parsedTextColor = try {
+        Color(android.graphics.Color.parseColor(textColorHex))
+    } catch (e: Exception) {
+        Color.White
+    }
+    val parsedBgColor = try {
+        Color(android.graphics.Color.parseColor(bgColorHex))
+    } catch (e: Exception) {
+        Color.Black.copy(alpha = 0.6f)
     }
 
-    if (currentLine != null) {
-        val parsedTextColor = try {
-            Color(android.graphics.Color.parseColor(textColorHex))
-        } catch (e: Exception) {
-            Color.White
-        }
-
-        val parsedBgColor = try {
-            Color(android.graphics.Color.parseColor(bgColorHex))
-        } catch (e: Exception) {
-            Color.Black.copy(alpha = 0.6f)
-        }
-
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 60.dp, start = 32.dp, end = 32.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 60.dp, start = 32.dp, end = 32.dp),
-            contentAlignment = Alignment.BottomCenter
+                .background(parsedBgColor, shape = RoundedCornerShape(8.dp))
+                .padding(horizontal = 14.dp, vertical = 6.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .background(parsedBgColor, shape = RoundedCornerShape(8.dp))
-                    .padding(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text(
-                    text = currentLine.text,
-                    color = parsedTextColor,
-                    fontSize = fontSizeSp.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center
-                )
-            }
+            Text(
+                text = text,
+                color = parsedTextColor,
+                fontSize = fontSizeSp.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }

@@ -39,17 +39,16 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
       - name: Run unit tests
-        run: |
-          for attempt in 1 2 3; do
-            if gradle testDebugUnitTest --no-daemon --stacktrace \
-              --tests "com.example.DlnaParsingTest" \
-              --tests "com.example.data.update.VersionUtilsTest" \
-              --tests "com.example.ExampleRobolectricTest"; then
-              exit 0
-            fi
-            echo "Unit test attempt $attempt failed (transient Robolectric dependency download?), retrying..."
-          done
-          exit 1
+        run: gradle testDebugUnitTest --no-daemon --stacktrace
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-player-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          if-no-files-found: ignore
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

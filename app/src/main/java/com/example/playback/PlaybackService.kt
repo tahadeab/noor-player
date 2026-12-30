@@ -7,41 +7,156 @@ import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
+import androidx.media3.exoplayer.mediacodec.DefaultMediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlin.math.roundToInt
 
+/** Real diagnostics reported by ExoPlayer's decoder and analytics callbacks. */
+data class DecoderDiagnosticsState(
+    val decoderName: String? = null,
+    val decoderHardwareAccelerated: Boolean? = null,
+    val videoMimeType: String? = null,
+    val width: Int = 0,
+    val height: Int = 0,
+    val frameRate: Float = 0f,
+    val bitrate: Int = 0,
+    val droppedFrames: Int = 0,
+    val audioMimeType: String? = null,
+    val containerMimeType: String? = null,
+    val lastError: String? = null
+)
+
+object PlaybackDiagnostics {
+    private val _state = MutableStateFlow(DecoderDiagnosticsState())
+    val state: StateFlow<DecoderDiagnosticsState> = _state.asStateFlow()
+
+    internal fun update(transform: (DecoderDiagnosticsState) -> DecoderDiagnosticsState) {
+        _state.value = transform(_state.value)
+    }
+
+    internal fun resetForNewMedia() {
+        _state.value = DecoderDiagnosticsState()
+    }
+}
+
 /**
- * Foreground media playback host.
- *
- * Owns the single ExoPlayer instance and publishes it through a Media3 [MediaSession], which
- * gives us:
- *  - background audio/video playback that survives activity pauses and tab changes,
- *  - a system media notification with play/pause/seek controls (and lockscreen/headset keys),
- *  - a [androidx.media3.session.MediaController] connection for the Compose UI.
- *
- * A custom session command controls the LoudnessEnhancer gain (volume boost above 100%).
+ * Foreground media playback host. Owns the single ExoPlayer instance and publishes it through a
+ * Media3 MediaSession. Decoder preference is applied with a real MediaCodecSelector that filters
+ * hardware/software decoders; switching preference rebuilds the player while preserving state.
  */
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
 
     private var mediaSession: MediaSession? = null
+    private var player: ExoPlayer? = null
     private var enhancer: LoudnessEnhancer? = null
     private var equalizer: Equalizer? = null
     private var boostPercent: Int = 100
     private var eqEnabled: Boolean = true
     private var eqGainsDb: FloatArray = FloatArray(5)
+    private var decoderMode: String = "HW_PLUS"
 
-    override fun onCreate() {
-        super.onCreate()
-        val player = ExoPlayer.Builder(this)
+    private val analyticsListener = object : AnalyticsListener {
+        override fun onVideoDecoderInitialized(
+            eventTime: Long,
+            decoderName: String,
+            initializedTimestampMs: Long,
+            initializationDurationMs: Long
+        ) {
+            val mime = PlaybackDiagnostics.state.value.videoMimeType
+            val hardware = runCatching {
+                if (mime.isNullOrBlank()) null
+                else MediaCodecUtil.getDecoderInfos(mime, false, false)
+                    .firstOrNull { it.name == decoderName }?.hardwareAccelerated
+            }.getOrNull()
+            PlaybackDiagnostics.update { it.copy(decoderName = decoderName, decoderHardwareAccelerated = hardware) }
+        }
+
+        override fun onVideoInputFormatChanged(
+            eventTime: Long,
+            format: Format,
+            decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
+        ) {
+            PlaybackDiagnostics.update {
+                it.copy(
+                    videoMimeType = format.sampleMimeType ?: it.videoMimeType,
+                    width = if (format.width > 0) format.width else it.width,
+                    height = if (format.height > 0) format.height else it.height,
+                    frameRate = if (format.frameRate > 0f) format.frameRate else it.frameRate,
+                    bitrate = if (format.bitrate > 0) format.bitrate else it.bitrate
+                )
+            }
+        }
+
+        override fun onAudioInputFormatChanged(
+            eventTime: Long,
+            format: Format,
+            decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
+        ) {
+            PlaybackDiagnostics.update { it.copy(audioMimeType = format.sampleMimeType ?: it.audioMimeType) }
+        }
+
+        override fun onDroppedVideoFrames(eventTime: Long, droppedFrames: Int, elapsedMs: Long) {
+            PlaybackDiagnostics.update { it.copy(droppedFrames = droppedFrames) }
+        }
+
+        override fun onPlayerError(eventTime: Long, error: androidx.media3.common.PlaybackException) {
+            PlaybackDiagnostics.update { it.copy(lastError = error.errorCodeName + ": " + (error.localizedMessage ?: "")) }
+        }
+    }
+
+    private val playerListener = object : Player.Listener {
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            attachEnhancerIfNeeded()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            attachEnhancerIfNeeded()
+        }
+    }
+
+    private class ModeCodecSelector(private val mode: String) : MediaCodecSelector {
+        private val delegate = DefaultMediaCodecSelector()
+        override fun getDecoderInfos(
+            mimeType: String,
+            requiresSecureDecoder: Boolean,
+            requiresTunnel: Boolean
+        ): List<MediaCodecInfo> {
+            val all = delegate.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnel)
+            return when (mode) {
+                "SW" -> all.filter { it.softwareOnly }
+                "HW" -> all.filter { !it.softwareOnly }
+                // HW_PLUS keeps the full framework priority list (hardware first, with real
+                // software fallback only when no hardware decoder supports the format).
+                else -> all
+            }
+        }
+    }
+
+    private fun buildPlayer(): ExoPlayer {
+        val renderersFactory = DefaultRenderersFactory(this)
+            .setMediaCodecSelector(ModeCodecSelector(decoderMode))
+        val built = ExoPlayer.Builder(this, renderersFactory)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(this))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -51,18 +166,16 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        built.addListener(playerListener)
+        built.addAnalyticsListener(analyticsListener)
+        return built
+    }
 
-        player.addListener(object : Player.Listener {
-            override fun onIsPlayingChanged(isPlaying: Boolean) {
-                attachEnhancerIfNeeded(player)
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                attachEnhancerIfNeeded(player)
-            }
-        })
-
-        mediaSession = MediaSession.Builder(this, player)
+    override fun onCreate() {
+        super.onCreate()
+        val initial = buildPlayer()
+        player = initial
+        mediaSession = MediaSession.Builder(this, initial)
             .setCallback(object : MediaSession.Callback {
                 override fun onConnect(
                     session: MediaSession,
@@ -72,6 +185,7 @@ class PlaybackService : MediaSessionService() {
                         .buildUpon()
                         .add(SessionCommand(COMMAND_SET_BOOST, Bundle.EMPTY))
                         .add(SessionCommand(COMMAND_SET_EQ, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_DECODER, Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
@@ -84,31 +198,54 @@ class PlaybackService : MediaSessionService() {
                     customCommand: SessionCommand,
                     args: Bundle
                 ): ListenableFuture<SessionResult> {
-                    if (customCommand.customAction == COMMAND_SET_BOOST) {
-                        setBoost(args.getInt(KEY_BOOST_PERCENT, 100))
-                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
-                    }
-                    if (customCommand.customAction == COMMAND_SET_EQ) {
-                        setEq(
+                    when (customCommand.customAction) {
+                        COMMAND_SET_BOOST -> setBoost(args.getInt(KEY_BOOST_PERCENT, 100))
+                        COMMAND_SET_EQ -> setEq(
                             args.getBoolean(KEY_EQ_ENABLED, true),
                             args.getFloatArray(KEY_EQ_GAINS) ?: FloatArray(5)
                         )
-                        return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        COMMAND_SET_DECODER -> setDecoderMode(args.getString(KEY_DECODER_NAME) ?: "HW_PLUS")
                     }
-                    return super.onCustomCommand(session, controller, customCommand, args)
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
             })
             .build()
     }
 
-    private var attachedSessionId: Int = C.AUDIO_SESSION_ID_UNSET
-
-    private fun attachEnhancerIfNeeded(player: ExoPlayer) {
-        val sessionId = player.audioSessionId
-        attachEnhancer(sessionId)
+    private fun setDecoderMode(mode: String) {
+        if (mode == decoderMode) return
+        decoderMode = mode
+        val old = player ?: return
+        val item = old.currentMediaItem
+        val position = old.currentPosition
+        val playWhenReady = old.playWhenReady
+        val speed = old.playbackParameters
+        val boosted = boostPercent
+        val newPlayer = buildPlayer()
+        player = newPlayer
+        runCatching { mediaSession?.setPlayer(newPlayer) }
+        attachEnhancer(newPlayer)
+        newPlayer.playbackParameters = speed
+        if (item != null) {
+            newPlayer.setMediaItem(item, position)
+            newPlayer.prepare()
+            if (playWhenReady) newPlayer.play()
+        }
+        old.removeListener(playerListener)
+        old.removeAnalyticsListener(analyticsListener)
+        old.release()
+        runCatching { applyBoost(boosted) }
     }
 
-    private fun attachEnhancer(sessionId: Int) {
+    private var attachedSessionId: Int = C.AUDIO_SESSION_ID_UNSET
+
+    private fun attachEnhancerIfNeeded() {
+        val p = player ?: return
+        attachEnhancer(p)
+    }
+
+    private fun attachEnhancer(exoPlayer: ExoPlayer) {
+        val sessionId = exoPlayer.audioSessionId
         if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == 0) return
         if (sessionId == attachedSessionId && (enhancer != null || equalizer != null)) return
         attachedSessionId = sessionId
@@ -132,7 +269,7 @@ class PlaybackService : MediaSessionService() {
 
     private fun applyEq() {
         val eq = equalizer ?: return
-        val range = eq.bandLevelRange // [minMillibels, maxMillibels]
+        val range = eq.bandLevelRange
         val minMb = range.getOrNull(0) ?: -1500
         val maxMb = range.getOrNull(1) ?: 1500
         val count = eq.numberOfBands.toInt()
@@ -156,7 +293,7 @@ class PlaybackService : MediaSessionService() {
     private fun applyBoost(percent: Int) {
         val e = enhancer ?: return
         if (percent > 100) {
-            e.setTargetGain((percent - 100) * 10) // up to +10 dB at 200%
+            e.setTargetGain((percent - 100) * 10)
             e.enabled = true
         } else {
             e.enabled = false
@@ -166,8 +303,8 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
-        val player = mediaSession?.player
-        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
+        val p = mediaSession?.player
+        if (p == null || !p.playWhenReady || p.mediaItemCount == 0) {
             stopSelf()
         }
         super.onTaskRemoved(rootIntent)
@@ -184,6 +321,7 @@ class PlaybackService : MediaSessionService() {
             release()
         }
         mediaSession = null
+        player = null
         super.onDestroy()
     }
 
@@ -193,5 +331,7 @@ class PlaybackService : MediaSessionService() {
         const val COMMAND_SET_EQ = "com.tahadeab.noorplayer.SET_EQ"
         const val KEY_EQ_ENABLED = "enabled"
         const val KEY_EQ_GAINS = "gains"
+        const val COMMAND_SET_DECODER = "com.tahadeab.noorplayer.SET_DECODER"
+        const val KEY_DECODER_NAME = "decoder"
     }
 }

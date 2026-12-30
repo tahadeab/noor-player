@@ -22,11 +22,19 @@ class MediaRepository(private val context: Context) {
     val favorites: Flow<List<MediaItemEntity>> = dao.getFavoriteMedia()
     val appSettings: Flow<AppSettingsEntity?> = dao.getAppSettingsFlow()
 
-    /** Creates the settings row if needed and removes the old built-in demo media. */
+    /**
+     * Creates the settings row if needed, migrates any legacy plaintext vault PIN to a salted
+     * hash, and removes the old built-in demo media. No default PIN is ever created.
+     */
     suspend fun prepareInitialData() {
-        val currentSettings = dao.getAppSettings()
+        var currentSettings = dao.getAppSettings()
         if (currentSettings == null) {
-            dao.insertOrUpdateSettings(AppSettingsEntity(id = 1, vaultPin = "1234"))
+            val fresh = AppSettingsEntity(id = 1)
+            dao.insertOrUpdateSettings(fresh)
+            currentSettings = fresh
+        }
+        runCatching {
+            com.example.security.VaultRepository(context).migrateLegacyPinIfNeeded(currentSettings)
         }
         dao.deleteLegacyDemoData()
     }
@@ -98,16 +106,17 @@ class MediaRepository(private val context: Context) {
     }
 
     /**
-     * Removes the item from the library. For real device files we also ask MediaStore to delete
-     * the file; if the system refuses (e.g. a file owned by another app on Android 11+), the row
-     * is still hidden from the library.
+     * Removes only the database record. Callers must first obtain confirmed file deletion (or
+     * user confirmation for non-media entries such as saved streams).
      */
-    suspend fun deleteMedia(id: String) {
-        val item = dao.getMediaById(id)
-        if (item != null && isLocalUri(item.uri)) {
-            runCatching { context.contentResolver.delete(Uri.parse(item.uri), null, null) }
-        }
+    suspend fun deleteMediaRecord(id: String) {
         dao.deleteMediaById(id)
+    }
+
+    suspend fun getLegacyHiddenMedia(): List<MediaItemEntity> = dao.getLegacyHiddenOnce()
+
+    suspend fun setVaultHiddenLegacy(id: String, hidden: Boolean) {
+        dao.toggleVaultHidden(id, hidden)
     }
 
     suspend fun addNewMediaStream(title: String, streamUrl: String, folder: String = "Network Stream"): MediaItemEntity {
