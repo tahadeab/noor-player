@@ -14,7 +14,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
-import androidx.media3.exoplayer.analytics.EventTime
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
@@ -77,7 +76,7 @@ class PlaybackService : MediaSessionService() {
 
     private val analyticsListener = object : AnalyticsListener {
         override fun onVideoDecoderInitialized(
-            eventTime: EventTime,
+            eventTime: AnalyticsListener.EventTime,
             decoderName: String,
             initializedTimestampMs: Long,
             initializationDurationMs: Long
@@ -92,7 +91,7 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onVideoInputFormatChanged(
-            eventTime: EventTime,
+            eventTime: AnalyticsListener.EventTime,
             format: Format,
             decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
         ) {
@@ -108,18 +107,18 @@ class PlaybackService : MediaSessionService() {
         }
 
         override fun onAudioInputFormatChanged(
-            eventTime: EventTime,
+            eventTime: AnalyticsListener.EventTime,
             format: Format,
             decoderReuseEvaluation: androidx.media3.exoplayer.DecoderReuseEvaluation?
         ) {
             PlaybackDiagnostics.update { it.copy(audioMimeType = format.sampleMimeType ?: it.audioMimeType) }
         }
 
-        override fun onDroppedVideoFrames(eventTime: EventTime, droppedFrames: Int, elapsedMs: Long) {
+        override fun onDroppedVideoFrames(eventTime: AnalyticsListener.EventTime, droppedFrames: Int, elapsedMs: Long) {
             PlaybackDiagnostics.update { it.copy(droppedFrames = droppedFrames) }
         }
 
-        override fun onPlayerError(eventTime: EventTime, error: androidx.media3.common.PlaybackException) {
+        override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: androidx.media3.common.PlaybackException) {
             PlaybackDiagnostics.update { it.copy(lastError = error.errorCodeName + ": " + (error.localizedMessage ?: "")) }
         }
     }
