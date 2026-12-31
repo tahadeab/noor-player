@@ -12,6 +12,8 @@ All automated tests run in GitHub Actions `Android CI` via the full `gradle test
 | `data/db/DatabaseMigrationTest` | Robolectric (API 34) | raw v1 SQLite DB → `MIGRATION_1_2` → data preserved, new settings defaults, `vault_entries` schema | ✅ M1 |
 | `playback/TimelinePreviewCacheTest` | JUnit | seek-preview time quantisation | ✅ M2 |
 | `playback/lyrics/LrcParserTest` | JUnit | 3 tests: LRC timestamps, multiple timestamps, metadata/offset, active line boundaries, empty input | ✅ M4 |
+| `data/local/StreamPlaylistParserTest` | JUnit | M3U parsing, EXTINF/tvg-name titles, dedupe, scheme allowlist, BOM | ✅ M5 |
+| `data/backup/BackupCodecTest` | Robolectric | JSON round-trip, secrets excluded, invalid/unsupported rejection | ✅ M5 |
 | `ExampleRobolectricTest` | Robolectric | app name resolves to Noor Player | ✅ existing |
 | `ExampleUnitTest` | JUnit | basic arithmetic | ✅ existing |
 | `GreetingScreenshotTest` | Roborazzi | theme screenshot | ✅ existing |
@@ -32,3 +34,4 @@ All automated tests run in GitHub Actions `Android CI` via the full `gradle test
 - v1.5.0 M1 (commit `05ed761`): Android CI run `52749593051` success (debug build + full unit tests). v1.5.0 release run `52750129723` success.
 - v1.6.0 M2 (commit `8034d71`): Android CI run `52752247811` success (Robolectric offline runtime).
 - v1.8.0 M3/M4 (commit `d013210`): Android CI run `52754560937` success, 24 unit tests (incl. LrcParserTest and SRT/VTT export round-trip).
+- v1.9.0 M5 (commit `57f4a64`): Android CI run `52942812627` success (full unit tests incl. backup codec + M3U parser).

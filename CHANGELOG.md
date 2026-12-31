@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v1.9.0] - 2026-12-31
+
+### Network, privacy & vault (M5)
+- Scoped network security config: cleartext HTTP disabled by default, allowed only for loopback/emulator and local-network `*.local` hosts; public hosts require HTTPS.
+- Cloud backup and device-transfer rules hardened: database, preferences and app files (vault metadata, PIN hashes, encrypted index) are excluded from Android auto backup; users move preferences explicitly via export.
+- Optional biometric unlock gate for the vault (`androidx.biometric` `BiometricPrompt`), off by default, toggled inside the vault dialog on devices with enrolled biometrics; PIN remains the recovery path and encryption keys stay in Android Keystore.
+- Backup & restore in Settings: export non-secret preferences, saved streams, favorites and playlists as human-readable JSON to a user-chosen file; import merges without deleting existing data. Vault PIN hashes/salts and vault contents are never included.
+- M3U/M3U8 playlist import for streams (encoding-aware, `#EXTINF` titles, de-duplication, scheme allowlist).
+- Clear cache action in Settings.
+
+### CI
+- Android CI green with unit tests including backup codec round-trip and M3U parser tests.
+
 ## [v1.8.0] - 2026-12-30
 
 ### Video engine, diagnostics & gestures (M3)

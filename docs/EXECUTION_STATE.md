@@ -4,7 +4,7 @@ Last updated: 2026-12-30
 
 ## Release baseline
 - Latest published release: **v1.5.0** (`versionCode` 6, tag `v1.5.0`), signed release APK 21,026,339 bytes + `.sha256` published by Release run `52750129723`.
-- Working version: **v1.8.0** (`versionCode` 9), applicationId and namespace both `com.tahadeab.noorplayer`. v1.6.0 tagged and released (release run `52752659299` success, APK 21,549,623 bytes + `.sha256`).
+- Working version: **v1.9.0** (`versionCode` 10), applicationId and namespace both `com.tahadeab.noorplayer`. v1.8.0 tagged and released (release run `52754959559` success, APK 21,612,019 bytes + `.sha256`).
 
 ## Milestones
 
@@ -14,7 +14,7 @@ Last updated: 2026-12-30
 | M2 Architecture + design system | v1.6.0 | Implemented and Android CI green on `8034d71` (run `52752247811`); tagged v1.6.0 |
 | M3 Video engine + diagnostics | v1.7.0 | Implemented in working tree and Android CI green (run `52754560937`); folded into v1.8.0 release |
 | M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Implemented and Android CI green (run `52754560937`, 24 unit tests); tagged v1.8.0 |
-| M5 Network/privacy/vault/file management/backup | v1.9.0 | Not started (encrypted vault baseline exists from M1) |
+| M5 Network/privacy/vault/file management/backup | v1.9.0 | Implemented and Android CI green on `57f4a64` (run `52942812627`); tagged v1.9.0 |
 | M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Not started |
 
 ## M1 delivered and CI-verified (commit `05ed761`, CI run `52749593051`)
@@ -45,6 +45,15 @@ Last updated: 2026-12-30
 - LRC parser (`playback/lyrics/LrcParser.kt`) + unit tests; synced lyrics panel in `AudioPlayerScreen`.
 - Music playlist CRUD + add/remove/play wired through DAO, repository, view model and `PlaylistsDialog.kt`; fixed mojibake separators in the music screen.
 - 24 unit tests green via CI, ROBOLECTRIC offline runtime.
+
+## M5 delivered (commit `57f4a64`, CI run `52942812627`)
+- `res/xml/network_security_config.xml`: HTTPS-only base config with cleartext limited to localhost/127.0.0.1/10.0.2.2/`*.local`.
+- `backup_rules.xml` and `data_extraction_rules.xml`: database/sharedpref/files excluded from cloud backup and device transfer.
+- Optional biometric unlock gate for vault (`BiometricPrompt`, `BIOMETRIC_WEAK`, off by default; toggle in vault dialog; `MainActivity` now extends `FragmentActivity`). PIN remains required when biometrics unavailable/disabled.
+- `data/backup/BackupCodec.kt`: versioned JSON export of non-secret settings/streams/playlists/favorites; `MediaRepository.exportBackupJson/importBackupJson` merge semantics; Settings Backup & restore section wired via SAF (CreateDocument/OpenDocument). Vault PIN fields explicitly excluded and preserved on import.
+- `data/local/StreamPlaylistParser.kt` + M3U import in the stream dialog.
+- Cache clear action in Settings.
+- Unit tests: `StreamPlaylistParserTest` (3), `BackupCodecTest` (2 Robolectric).
 
 ## Blocked / pending manual verification
 - No local JDK/Android SDK/emulator: all compile/test verification is via GitHub Actions only.

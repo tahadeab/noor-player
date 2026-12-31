@@ -17,8 +17,8 @@ android {
     applicationId = "com.tahadeab.noorplayer"
     minSdk = 24
     targetSdk = 36
-    versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 9
-    versionName = (project.findProperty("versionName") as String?) ?: "1.8.0"
+    versionCode = (project.findProperty("versionCode") as String?)?.toIntOrNull() ?: 10
+    versionName = (project.findProperty("versionName") as String?) ?: "1.9.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

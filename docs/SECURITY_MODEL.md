@@ -39,3 +39,9 @@ Import writes to `<id>.tmp`, computes SHA-256 and size, decrypts the whole file 
 
 ## Reporting
 See `SECURITY.md` for vulnerability reporting.
+
+## v1.9.0 additions
+- Network: `network_security_config.xml` denies cleartext by default; exceptions only for loopback/emulator and `*.local` (local NAS/router names). RTSP/RTMP are not governed by NetworkSecurityPolicy.
+- Android backup: database, SharedPreferences and app files excluded from cloud backup and device transfer (Keystore keys never leave the device, so encrypted vault entries could not be restored elsewhere anyway).
+- User-initiated backup (`Settings > Backup & restore`) exports only non-secret preferences/streams/playlists/favorite IDs; vault PIN salt/hash, vault entries and keys are never written. Import overwrites only non-secret preference fields and merges streams/playlists/favorites without deleting anything.
+- Biometric vault unlock (optional, default off) uses `BiometricPrompt` with `BIOMETRIC_WEAK`; it is a UI convenience gate — vault files remain encrypted with Keystore keys, and the PIN still unlocks when biometrics are unavailable.
