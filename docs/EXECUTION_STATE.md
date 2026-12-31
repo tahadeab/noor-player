@@ -19,7 +19,7 @@ Last updated: 2026-12-31
 | M5 Network/privacy/vault/file management/backup | v1.9.0 | Implemented and Android CI green on `57f4a64` (run `52942812627`); tagged v1.9.0 |
 | M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Implemented and Android CI green on `04b4092` (run `52944423668`); tagged v2.0.0; Release APK run `52944960710` success (APK 18,664,309 bytes + `.sha256`) |
 | M7 Full visual redesign (all screens, components, icon, colours) | v2.1.0 | Implemented; Android CI green on `79b5cb3` (run `52950467269`); vault/streams follow-up + docs/version on `0c3dd4f` (CI run `52952605807` green); tagged v2.1.0; Release run `52953154931` success |
-| Phase 1 Architecture refactor, performance & APK cleanup | v2.1.0+ | Implemented on `085cefc`; Android CI in progress/verified via GitHub Actions (assembleDebug + full testDebugUnitTest) |
+| Phase 1 Architecture refactor, performance & APK cleanup | v2.1.0+ | Implemented on `085cefc`, follow-up fixes through `b783589`; Android CI green on `b783589` (run `52962567655`, assembleDebug + full testDebugUnitTest including new AppContainer/CacheManager tests) |
 
 ## M1 delivered and CI-verified (commit `05ed761`, CI run `52749593051`)
 - Encrypted vault: chunked AES-256-GCM via Android Keystore (`VaultStore`/`VaultCrypto`), salted PBKDF2-HMAC-SHA256 PIN with 5-attempt lockout (`VaultAuth`/`VaultRepository`), no default PIN, legacy plaintext PIN migrated then cleared, legacy hidden items kept as explicit migration list, encrypted import verified (size + SHA-256) before commit, read-only non-exported `VaultContentProvider` streams decrypted bytes (no plaintext temp files), export to app external files dir, `FLAG_SECURE` + lock on `ON_STOP`.
@@ -66,7 +66,7 @@ Last updated: 2026-12-31
 - `ai/AiRuntime.kt`: `OnDeviceAiRuntime`, `UnavailableAiRuntime`, `AiModelManager` + 3 unit tests; AI honestly disabled, no model bundled/downloaded. Removed unused Firebase AI/AppCheck dependencies and BOM.
 - Release docs refreshed for v2.0.0.
 
-## Phase 1 delivered (commit `085cefc`)
+## Phase 1 delivered (commits `085cefc`..`b783589`, CI run `52962567655` green)
 - Removed unused `retrofit`, `converter-moshi`, `moshi-kotlin`, `moshi-kotlin-codegen`, `logging-interceptor` and Moshi KSP; added `coil-video` 2.7.0 (OkHttp kept for updates/DLNA).
 - Release R8 enabled (`isMinifyEnabled`, `isShrinkResources`) with keep rules for Room, Media3/PlaybackService, biometric, backup JSON models, VaultContentProvider, coroutines, Coil, OkHttp and BuildConfig.
 - `NoorApplication : Application(), ImageLoaderFactory` owns `AppContainer` and configures Coil (`VideoFrameDecoder` + `AudioArtworkFetcher`, 18% heap memory cache, 50 MB disk cache at `cacheDir/image_cache`).
