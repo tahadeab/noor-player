@@ -4,6 +4,17 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2.1.0] - 2026-12-31
+
+### Full visual redesign — "Warm light on ink"
+- New colour system: deep ink base and warm amber primary (`#E8A94B`) with mint secondary (`#7FD4C1`), warm neutral surfaces and typography; light, dark, AMOLED, system and dynamic schemes updated; Amber is the default accent (Violet/Cyan/Emerald/Rose/Sky remain selectable).
+- New launcher icon: ink background with amber rounded "N" monogram and light spark, adaptive vectors plus regenerated legacy `mipmap-*/ic_launcher*.webp` icons.
+- New `NoorShapes` token set and restyled shared components: top bar (brand tile, large title, circular tonal actions, capsule search, rounded dropdown), floating bottom bar/navigation rail with pill indicator, section headers, chips, empty states, search field, media cards, badges and play button.
+- Real local thumbnails (`NoorThumbnail`): video frames via `MediaMetadataRetriever`/`loadThumbnail` and embedded audio artwork, loaded off the main thread with an in-memory LRU cache and gradient+icon fallback; used across Home, Videos, Library and Music.
+- Redesigned Home (hero continue-watching card, poster cards, listening rows, quick actions with section customisation), All Videos (filter chips, thumbnail rows with badges/progress/menu), Library hub, Local Folders grid, Online Streams, Private Vault, Music (rows with artwork, floating mini player, full Now Playing with gradient backdrop, lyrics panel), Settings (theme swatches, accents, grouped cards) and restyled player overlay/menus/sheets.
+- No functional regressions: existing screen signatures, test tags, Room schema, preferences, favourites, playlists and playback positions preserved. EN/AR string parity kept.
+- Android CI green with the full unit test suite.
+
 ## [v2.0.0] - 2026-12-31
 
 ### Study Mode (M6)
