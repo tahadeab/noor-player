@@ -205,7 +205,7 @@ fun AudioPlayerScreen(
                     label = stringResource(R.string.music_equalizer),
                     selected = false,
                     onClick = onOpenEqualizer,
-                    icon = Icons.Outlined.GraphicEq,
+                    icon = Icons.Filled.GraphicEq,
                     modifier = Modifier.testTag("music_equalizer_button")
                 )
             }
@@ -485,7 +485,7 @@ fun AudioPlayerScreen(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    Icons.Outlined.GraphicEq,
+                                    Icons.Filled.GraphicEq,
                                     contentDescription = stringResource(R.string.music_equalizer),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp)
