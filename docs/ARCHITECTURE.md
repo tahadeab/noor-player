@@ -4,18 +4,35 @@
 Noor Player is a single-activity Android app (Kotlin, Jetpack Compose, Material 3, Media3 1.4.1, Room 2.7.0) with an offline-first data layer and an on-device-only privacy model.
 
 ```
-MainActivity (Compose host, navigation, dialogs, permissions, updates)
- ├─ MXPlayerViewModel (state, MediaController, tracks, subtitles, vault, deletion)
- │   ├─ MediaRepository ── Room AppDatabase ("mx_player_db", v2) ── MediaStoreScanner
- │   ├─ VaultRepository ── VaultStore / VaultCrypto / VaultAuth ── Keystore
- │   └─ UpdateManager ── GitHub Releases API + APK verification
- ├─ PlaybackService (MediaSessionService, owns single ExoPlayer)
- │   ├─ ModeCodecSelector (HW / HW+ / SW)
- │   ├─ AnalyticsListener → PlaybackDiagnostics StateFlow
- │   └─ LoudnessEnhancer + Equalizer on audio session
- ├─ VaultContentProvider (non-exported, read-only decrypted stream)
- └─ SubtitleParser (SRT/VTT/ASS/SSA + encoding detection)
+NoorApplication (Application, ImageLoaderFactory, owns AppContainer)
+ ├─ AppContainer (manual DI: AppDatabase, MediaRepository, VaultRepository,
+ │                 UpdateManager, AiModelManager, VaultSession, CacheManager)
+ ├─ Coil ImageLoader (VideoFrameDecoder + AudioArtworkFetcher, 18% heap memory cache,
+ │                    50 MB disk cache at cacheDir/image_cache)
+ └─ MainActivity (FragmentActivity, Compose host, PiP, permissions, theme)
+     └─ ui/navigation/NoorNavGraph.kt (NavHost routes + dialogs/sheets)
+         ├─ LibraryViewModel (scan, videos/audio/folders/playlists, safe deletion)
+         ├─ PlayerViewModel (MediaController, tracks, subtitles, EQ, diagnostics, notes)
+         ├─ VaultViewModel (PIN/biometric, vault entries, import/export/delete)
+         ├─ SettingsViewModel (theme/accent/language, backup/restore, updates, cache)
+         │   ├─ MediaRepository ── Room AppDatabase ("mx_player_db", v3) ── MediaStoreScanner
+         │   ├─ VaultRepository ── VaultStore / VaultCrypto / VaultAuth ── Keystore
+         │   └─ UpdateManager ── GitHub Releases API + APK verification
+         ├─ PlaybackService (MediaSessionService, owns single ExoPlayer)
+         │   ├─ ModeCodecSelector (HW / HW+ / SW)
+         │   ├─ AnalyticsListener → PlaybackDiagnostics StateFlow
+         │   └─ LoudnessEnhancer + Equalizer on audio session
+         ├─ VaultContentProvider (non-exported, read-only decrypted stream)
+         └─ SubtitleParser (SRT/VTT/ASS/SSA + encoding detection)
 ```
+
+## Phase 1 architecture (implemented)
+- **Manual DI**: `AppContainer` is created once in `NoorApplication.onCreate`; `AppViewModelFactory` wires the four focused ViewModels (`LibraryViewModel`, `PlayerViewModel`, `VaultViewModel`, `SettingsViewModel`) to the shared repositories/update manager/vault session. The former monolithic `MXPlayerViewModel` is removed.
+- **Navigation**: `ui/navigation/NoorNavGraph.kt` owns the `androidx.navigation.compose.NavHost` with routes `home`, `videos`, `music`, `library?section={section}`, `folder/{folder}`, `streams`, `vault`, `settings`, `player`. State is collected with `collectAsStateWithLifecycle()` everywhere; back handling, `FLAG_SECURE` for the unlocked vault, vault auto-lock on `ON_STOP`, media rescan on `ON_RESUME`, auto-PiP and permission callbacks remain in the nav shell.
+- **Thumbnails**: `NoorThumbnail` uses Coil `SubcomposeAsyncImage` with size downsampling and tonal icon fallback. Video frames come from `VideoFrameDecoder`; embedded audio art is read by `AudioArtworkFetcher` (`MediaMetadataRetriever.embeddedPicture`, `inSampleSize`, `Dispatchers.IO.limitedParallelism(4)`). "Clear Cache" clears Coil memory cache, Coil disk cache and the legacy in-memory thumbnail cache via `CacheManager`.
+- **Lazy lists**: every `LazyColumn`/`LazyRow`/`LazyVerticalGrid` item provider has a stable key and `contentType`.
+- **R8/APK**: release builds enable `isMinifyEnabled` + `isShrinkResources`; `proguard-rules.pro` keeps Room, Media3/PlaybackService, biometric, backup models, vault provider, coroutines, Coil and BuildConfig. Unused Retrofit/Moshi/logging-interceptor dependencies and the Moshi KSP processor were removed; OkHttp remains for updates/DLNA. Coil video support (`io.coil-kt:coil-video:2.7.0`) was added.
+- **Tests**: `AppContainerTest` covers container singletons and ViewModel factory wiring; `CacheManagerTest` covers cache-clear behavior including failure isolation and directory cleanup.
 
 ## Data layer
 - Room database `mx_player_db`, version 2. Entities: `MediaItemEntity`, `PlaylistEntity`, `PlaylistItemEntity`, `AppSettingsEntity`, `VaultEntryEntity`.
@@ -39,6 +56,6 @@ MainActivity (Compose host, navigation, dialogs, permissions, updates)
 - Deletion on Android 11+ uses `MediaStore.createDeleteRequest` and updates Room only after `RESULT_OK`.
 - Release updates: mandatory `.sha256`, package name, newer version code/name, non-debuggable, certificate digest match.
 
-## Planned M2 restructuring
-- Kotlin namespace/package renamed from `com.example` to `com.tahadeab.noorplayer` (M2, done) while keeping `applicationId` and database name `mx_player_db` (no data loss).
-- Introduce `Noor*` design system components and theme tokens, 4 primary destinations (Home, Videos, Music, Library), Home sections driven by `homeSections`, tablet navigation rail/two-pane layout, categorized searchable settings.
+## Phase 2 notes
+- `SettingsScreen` still instantiates a local `UpdateManager`; switch its update card to `SettingsViewModel` state/methods for full single-source updates.
+- Remaining `MX*` legacy identifiers can be renamed incrementally once stable (keep `applicationId`, `mx_player_db`, and test tags intact until Phase 2 UI tests are updated).
