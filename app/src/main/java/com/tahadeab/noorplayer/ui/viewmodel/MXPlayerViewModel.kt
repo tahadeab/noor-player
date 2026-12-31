@@ -894,6 +894,16 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     fun closePlaybackSpeedSheet() { _showPlaybackSpeedSheet.value = false }
     fun openAudioSubSheet() { _showAudioSubSheet.value = true }
     fun closeAudioSubSheet() { _showAudioSubSheet.value = false }
+    /** Biometric unlock is an optional convenience gate on top of the PIN; encryption keys stay in Keystore. */
+    fun setVaultBiometricEnabled(enabled: Boolean) {
+        updateSettings { it.copy(vaultBiometricEnabled = enabled) }
+    }
+
+    fun unlockVaultWithBiometric() {
+        _isVaultUnlocked.value = true
+        _showVaultPinDialog.value = false
+    }
+
     fun openVaultPinDialog() { _showVaultPinDialog.value = true }
     fun closeVaultPinDialog() { _showVaultPinDialog.value = false }
 

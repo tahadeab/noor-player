@@ -13,7 +13,9 @@ import android.os.Bundle
 import android.util.Rational
 import android.view.WindowManager
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -99,7 +101,7 @@ private tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
     else -> null
 }
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private var isInPipMode by mutableStateOf(false)
     private var shouldAutoPip by mutableStateOf(false)
     internal var mediaPermissionResultCallback: (() -> Unit)? = null
@@ -258,6 +260,13 @@ fun MXPlayerApp(
 
     val isVaultUnlocked by viewModel.isVaultUnlocked.collectAsState()
     val hasVaultPin by viewModel.hasVaultPin.collectAsState()
+    val appSettingsState by viewModel.appSettings.collectAsState()
+    val biometricAvailable = remember {
+        runCatching {
+            BiometricManager.from(context).canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+                BiometricManager.BIOMETRIC_SUCCESS
+        }.getOrDefault(false)
+    }
     val vaultEntries by viewModel.vaultEntries.collectAsState()
     val vaultMessage by viewModel.vaultMessage.collectAsState()
     val embeddedCueText by viewModel.embeddedCueText.collectAsState()
@@ -293,6 +302,30 @@ fun MXPlayerApp(
 
     // Private vault visibility (requires an unlocked session).
     var showVault by remember { mutableStateOf(false) }
+    fun promptBiometricUnlock() {
+        val activity = context.findActivityOrNull() as? FragmentActivity ?: return
+        if (!biometricAvailable) return
+        val prompt = BiometricPrompt(
+            activity,
+            ContextCompat.getMainExecutor(context),
+            object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    viewModel.unlockVaultWithBiometric()
+                    showVault = true
+                }
+            }
+        )
+        runCatching {
+            prompt.authenticate(
+                BiometricPrompt.PromptInfo.Builder()
+                    .setTitle(context.getString(R.string.vault_biometric_title))
+                    .setSubtitle(context.getString(R.string.vault_biometric_subtitle))
+                    .setNegativeButtonText(context.getString(R.string.cancel))
+                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+                    .build()
+            )
+        }
+    }
     val vaultOpen = showVault && isVaultUnlocked
 
     // Block screenshots / recent-app previews while the vault is open.
@@ -904,6 +937,10 @@ fun MXPlayerApp(
                     onDone(ok)
                 }
             },
+            biometricEnabled = appSettingsState?.vaultBiometricEnabled == true,
+            biometricAvailable = biometricAvailable,
+            onBiometricUnlock = { promptBiometricUnlock() },
+            onBiometricEnabledChange = { viewModel.setVaultBiometricEnabled(it) },
             onDismiss = { viewModel.closeVaultPinDialog() }
         )
     }

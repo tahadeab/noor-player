@@ -462,4 +462,8 @@
     <string name="cache_cleared">تم مسح الذاكرة المؤقتة</string>
     <string name="stream_import_m3u">استيراد قائمة M3U</string>
     <string name="stream_m3u_found">تم العثور على %1$d بثًا — اضغط للتشغيل</string>
+    <string name="vault_biometric_enable">فتح الخزنة بالبصمة</string>
+    <string name="vault_biometric_unlock">فتح بالبصمة</string>
+    <string name="vault_biometric_title">فتح خزنة نور</string>
+    <string name="vault_biometric_subtitle">أكّد هويتك لفتح الخزنة الخاصة</string>
 </resources>

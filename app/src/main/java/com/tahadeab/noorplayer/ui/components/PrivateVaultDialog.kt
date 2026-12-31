@@ -14,6 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +41,10 @@ fun PrivateVaultDialog(
     hasPin: Boolean,
     onUnlock: (String) -> PinCheck,
     onCreatePin: (String, (Boolean) -> Unit) -> Unit,
+    biometricEnabled: Boolean = false,
+    biometricAvailable: Boolean = false,
+    onBiometricUnlock: () -> Unit = {},
+    onBiometricEnabledChange: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var pinInput by remember { mutableStateOf("") }
@@ -77,6 +82,32 @@ fun PrivateVaultDialog(
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (hasPin && biometricAvailable) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.vault_biometric_enable),
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Switch(
+                            checked = biometricEnabled,
+                            onCheckedChange = onBiometricEnabledChange,
+                            modifier = Modifier.testTag("vault_biometric_switch")
+                        )
+                    }
+                    if (biometricEnabled) {
+                        TextButton(
+                            onClick = onBiometricUnlock,
+                            modifier = Modifier.testTag("vault_biometric_unlock")
+                        ) {
+                            Text(stringResource(R.string.vault_biometric_unlock))
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(

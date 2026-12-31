@@ -442,4 +442,8 @@
     <string name="cache_cleared">Cache cleared</string>
     <string name="stream_import_m3u">Import M3U playlist</string>
     <string name="stream_m3u_found">%1$d stream(s) found — tap to play</string>
+    <string name="vault_biometric_enable">Fingerprint / biometric unlock</string>
+    <string name="vault_biometric_unlock">Unlock with fingerprint</string>
+    <string name="vault_biometric_title">Unlock Noor vault</string>
+    <string name="vault_biometric_subtitle">Confirm it's you to open the private vault</string>
 </resources>
