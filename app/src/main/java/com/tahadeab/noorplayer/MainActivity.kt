@@ -348,6 +348,42 @@ fun MXPlayerApp(
     val exportScope = rememberCoroutineScope()
     val transcriptSavedTemplate = stringResource(R.string.transcript_exported)
     val transcriptFailedText = stringResource(R.string.transcript_export_failed)
+    val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) {
+            exportScope.launch {
+                val ok = runCatching {
+                    val json = viewModel.exportBackupJson()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                        } != null
+                    }
+                }.getOrDefault(false)
+                Toast.makeText(
+                    context,
+                    context.getString(if (ok) R.string.backup_saved else R.string.backup_failed),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            exportScope.launch {
+                val text = withContext(Dispatchers.IO) {
+                    runCatching {
+                        context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+                    }.getOrNull()
+                }
+                val ok = if (text != null) runCatching { viewModel.importBackupJson(text) }.getOrDefault(false) else false
+                Toast.makeText(
+                    context,
+                    context.getString(if (ok) R.string.backup_imported else R.string.backup_failed),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
     fun exportTranscript(format: String) {
         val lines = selectedSubtitle?.srtLines ?: emptyList()
         val baseName = (activeMediaItem?.title ?: "transcript")
@@ -606,7 +642,17 @@ fun MXPlayerApp(
                                 hasAudioPermission = hasAudioPermission,
                                 isScanning = isScanning,
                                 onRequestPermission = { requestMediaPermissions(includeAudio = true) },
-                                onRescan = { viewModel.refreshLibrary() }
+                                onRescan = { viewModel.refreshLibrary() },
+                                onExportBackup = { backupExportLauncher.launch("noor-player-backup.json") },
+                                onImportBackup = { backupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                onClearCache = {
+                                    exportScope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                                        }
+                                        Toast.makeText(context, context.getString(R.string.cache_cleared), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             )
                         } else when (currentTab) {
                             MXNavTab.HOME -> NoorHomeScreen(
@@ -646,7 +692,17 @@ fun MXPlayerApp(
                                 hasPermission = hasVideoPermission,
                                 isScanning = isScanning,
                                 onRequestPermission = { requestMediaPermissions(includeAudio = true) },
-                                onRescan = { viewModel.refreshLibrary() }
+                                onRescan = { viewModel.refreshLibrary() },
+                                onExportBackup = { backupExportLauncher.launch("noor-player-backup.json") },
+                                onImportBackup = { backupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
+                                onClearCache = {
+                                    exportScope.launch {
+                                        withContext(Dispatchers.IO) {
+                                            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+                                        }
+                                        Toast.makeText(context, context.getString(R.string.cache_cleared), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
                             )
 
                             MXNavTab.MUSIC -> AudioPlayerScreen(

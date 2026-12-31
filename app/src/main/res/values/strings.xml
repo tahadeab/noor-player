@@ -431,4 +431,15 @@
     <string name="transcript_export_vtt">Export VTT</string>
     <string name="transcript_exported">Saved to %1$s</string>
     <string name="transcript_export_failed">Could not save the transcript</string>
+    <string name="settings_backup">Backup &amp; restore</string>
+    <string name="backup_desc">Export preferences, saved streams, favorites and playlists to a JSON file you choose. Vault files and PIN are never included. Importing merges into your current library without deleting anything.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_saved">Backup exported</string>
+    <string name="backup_imported">Backup imported</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="settings_clear_cache">Clear cache</string>
+    <string name="cache_cleared">Cache cleared</string>
+    <string name="stream_import_m3u">Import M3U playlist</string>
+    <string name="stream_m3u_found">%1$d stream(s) found — tap to play</string>
 </resources>

@@ -126,7 +126,10 @@ fun SettingsScreen(
     hasAudioPermission: Boolean,
     isScanning: Boolean,
     onRequestPermission: () -> Unit,
-    onRescan: () -> Unit
+    onRescan: () -> Unit,
+    onExportBackup: () -> Unit = {},
+    onImportBackup: () -> Unit = {},
+    onClearCache: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -561,6 +564,47 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(18.dp))
 
+        // ---------- BACKUP & STORAGE ----------
+        if (matches(stringResource(R.string.settings_backup), stringResource(R.string.backup_desc), "backup", "restore", "export", "import", "cache")) {
+            SettingsGroupHeader(stringResource(R.string.settings_backup), Icons.Outlined.Info)
+            SettingsCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.backup_desc),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedButton(
+                            onClick = onExportBackup,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("backup_export_button")
+                        ) {
+                            Text(stringResource(R.string.backup_export), fontSize = 13.sp)
+                        }
+                        OutlinedButton(
+                            onClick = onImportBackup,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("backup_import_button")
+                        ) {
+                            Text(stringResource(R.string.backup_import), fontSize = 13.sp)
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onClearCache,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("clear_cache_button")
+                    ) {
+                        Text(stringResource(R.string.settings_clear_cache), fontSize = 13.sp)
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(18.dp))
+
         // ---------- ABOUT ----------
         if (matches(stringResource(R.string.settings_about), stringResource(R.string.about_desc), "github", "source", "license")) {
         SettingsGroupHeader(stringResource(R.string.settings_about), Icons.Outlined.Info)
@@ -612,7 +656,8 @@ fun SettingsScreen(
         if (q.isNotBlank() && listOf(
                 stringResource(R.string.settings_appearance), stringResource(R.string.settings_playback),
                 stringResource(R.string.settings_audio), stringResource(R.string.settings_library),
-                stringResource(R.string.settings_updates), stringResource(R.string.settings_about)
+                stringResource(R.string.settings_updates), stringResource(R.string.settings_about),
+                stringResource(R.string.settings_backup)
             ).none { it.lowercase().contains(q) }
         ) {
             Text(

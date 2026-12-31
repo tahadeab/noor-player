@@ -4,12 +4,17 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import com.tahadeab.noorplayer.data.db.AppDatabase
+import com.tahadeab.noorplayer.data.backup.BackupCodec
+import com.tahadeab.noorplayer.data.backup.BackupPlaylist
+import com.tahadeab.noorplayer.data.backup.BackupSnapshot
+import com.tahadeab.noorplayer.data.backup.BackupStream
 import com.tahadeab.noorplayer.data.db.AppSettingsEntity
 import com.tahadeab.noorplayer.data.db.MediaDao
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.db.PlaylistEntity
 import com.tahadeab.noorplayer.data.db.PlaylistItemEntity
 import com.tahadeab.noorplayer.data.local.MediaStoreScanner
+import com.tahadeab.noorplayer.data.local.StreamPlaylistParser
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -166,5 +171,85 @@ class MediaRepository(private val context: Context) {
 
     suspend fun updateSettings(settings: AppSettingsEntity) {
         dao.insertOrUpdateSettings(settings)
+    }
+
+    /** Exports non-secret preferences and library metadata. Vault data and PIN hashes are excluded. */
+    suspend fun exportBackupJson(): String {
+        val settings = dao.getAppSettings() ?: AppSettingsEntity()
+        val media = dao.getAllMediaOnce()
+        val streams = media
+            .filter { it.isVideo && StreamPlaylistParser.isSupportedUrl(it.uri) }
+            .map { BackupStream(title = it.title, uri = it.uri, mimeType = it.mimeType) }
+        val playlists = dao.getAllPlaylistsOnce().map { playlist ->
+            BackupPlaylist(
+                name = playlist.name,
+                mediaIds = dao.getPlaylistItemsOnce(playlist.playlistId).map { it.mediaId }
+            )
+        }
+        val favorites = media.filter { it.isFavorite && !it.isHiddenInVault }.map { it.id }
+        return BackupCodec.encode(BackupSnapshot(settings, streams, playlists, favorites))
+    }
+
+    /**
+     * Merges a backup into the current library without removing anything. Vault PIN fields and
+     * vault contents are always preserved from the current device.
+     */
+    suspend fun importBackupJson(json: String): Boolean {
+        val snapshot = BackupCodec.decode(json) ?: return false
+        val current = dao.getAppSettings() ?: AppSettingsEntity()
+        val incoming = snapshot.settings
+        val merged = current.copy(
+            defaultDecoder = incoming.defaultDecoder,
+            themeMode = incoming.themeMode,
+            volumeBoostEnabled = incoming.volumeBoostEnabled,
+            maxAudioVolumePercent = incoming.maxAudioVolumePercent,
+            backgroundPlayMode = incoming.backgroundPlayMode,
+            autoResumePlayback = incoming.autoResumePlayback,
+            equalizerPreset = incoming.equalizerPreset,
+            subtitleFontSizeSp = incoming.subtitleFontSizeSp,
+            subtitleTextColorHex = incoming.subtitleTextColorHex,
+            subtitleBgColorHex = incoming.subtitleBgColorHex,
+            vaultAutoLockMinutes = incoming.vaultAutoLockMinutes,
+            vaultBiometricEnabled = incoming.vaultBiometricEnabled,
+            homeSections = incoming.homeSections
+        )
+        dao.insertOrUpdateSettings(merged)
+
+        val existing = dao.getAllMediaOnce()
+        val existingUris = existing.map { it.uri }.toSet()
+        val now = System.currentTimeMillis()
+        snapshot.streams
+            .filter { StreamPlaylistParser.isSupportedUrl(it.uri) && it.uri !in existingUris }
+            .forEachIndexed { index, stream ->
+                val isHls = stream.uri.contains(".m3u8", ignoreCase = true)
+                dao.insertMediaItem(
+                    MediaItemEntity(
+                        id = "stream_${now}_$index",
+                        title = stream.title.ifBlank { "Stream" },
+                        uri = stream.uri,
+                        folderName = "Network Stream",
+                        durationMs = 0L,
+                        fileSize = 0L,
+                        resolution = if (isHls) "HLS" else "URL",
+                        isVideo = true,
+                        mimeType = stream.mimeType.ifBlank { if (isHls) "application/x-mpegURL" else "video/mp4" },
+                        dateAdded = now + index
+                    )
+                )
+            }
+
+        val existingPlaylistNames = dao.getAllPlaylistsOnce().map { it.name }.toSet()
+        snapshot.playlists.filter { it.name !in existingPlaylistNames }.forEach { playlist ->
+            val newId = dao.createPlaylist(PlaylistEntity(name = playlist.name))
+            playlist.mediaIds.forEach { mediaId ->
+                dao.insertPlaylistItem(PlaylistItemEntity(playlistId = newId, mediaId = mediaId))
+            }
+        }
+
+        val favoriteIds = snapshot.favoriteIds.toSet()
+        existing.filter { it.id in favoriteIds && !it.isFavorite }.forEach {
+            dao.toggleFavorite(it.id, true)
+        }
+        return true
     }
 }

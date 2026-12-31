@@ -1,5 +1,8 @@
 package com.tahadeab.noorplayer.ui.components
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,15 +23,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
+import com.tahadeab.noorplayer.data.local.StreamPlaylistEntry
+import com.tahadeab.noorplayer.data.local.StreamPlaylistParser
+import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun NetworkStreamDialog(
@@ -38,6 +49,23 @@ fun NetworkStreamDialog(
     var urlInput by remember { mutableStateOf("") }
     var titleInput by remember { mutableStateOf("") }
     var showError by remember { mutableStateOf(false) }
+    var importedEntries by remember { mutableStateOf<List<StreamPlaylistEntry>>(emptyList()) }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val m3uPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val bytes = withContext(Dispatchers.IO) {
+                    runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+                }
+                if (bytes != null && bytes.isNotEmpty()) {
+                    importedEntries = withContext(Dispatchers.Default) {
+                        StreamPlaylistParser.parseM3u(SubtitleParser.decodeBytes(bytes))
+                    }
+                }
+            }
+        }
+    }
 
     val isValidUrl = urlInput.trim().let { url ->
         url.startsWith("http://", ignoreCase = true) ||
@@ -105,6 +133,48 @@ fun NetworkStreamDialog(
                         .fillMaxWidth()
                         .testTag("stream_title_input")
                 )
+
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(
+                    onClick = { m3uPicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.testTag("import_m3u_button")
+                ) {
+                    Icon(Icons.Default.Language, contentDescription = null, modifier = Modifier.width(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.stream_import_m3u), fontSize = 13.sp)
+                }
+                if (importedEntries.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.stream_m3u_found, importedEntries.size),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Column(modifier = Modifier.testTag("m3u_entries_list")) {
+                        importedEntries.take(30).forEach { entry ->
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onPlayStream(entry.url, entry.title) }
+                                    .padding(vertical = 6.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.width(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = entry.title,
+                                    fontSize = 13.sp,
+                                    maxLines = 1,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {

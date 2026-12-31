@@ -965,6 +965,10 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    suspend fun exportBackupJson(): String = repository.exportBackupJson()
+
+    suspend fun importBackupJson(json: String): Boolean = repository.importBackupJson(json)
+
     fun formatTimeMs(ms: Long): String {
         val totalSecs = (ms / 1000).toInt()
         val hours = totalSecs / 3600

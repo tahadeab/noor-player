@@ -451,4 +451,15 @@
     <string name="transcript_export_vtt">تصدير VTT</string>
     <string name="transcript_exported">تم الحفظ في %1$s</string>
     <string name="transcript_export_failed">تعذّر حفظ النص</string>
+    <string name="settings_backup">النسخ الاحتياطي والاستعادة</string>
+    <string name="backup_desc">صدّر التفضيلات والبثوث المحفوظة والمفضلة وقوائم التشغيل إلى ملف JSON تختاره. لا تُضمَّن ملفات الخزنة ولا رمز PIN أبدًا. الدمج عند الاستيراد لا يحذف شيئًا.</string>
+    <string name="backup_export">تصدير نسخة احتياطية</string>
+    <string name="backup_import">استيراد نسخة احتياطية</string>
+    <string name="backup_saved">تم تصدير النسخة الاحتياطية</string>
+    <string name="backup_imported">تم استيراد النسخة الاحتياطية</string>
+    <string name="backup_failed">فشل النسخ الاحتياطي</string>
+    <string name="settings_clear_cache">مسح الذاكرة المؤقتة</string>
+    <string name="cache_cleared">تم مسح الذاكرة المؤقتة</string>
+    <string name="stream_import_m3u">استيراد قائمة M3U</string>
+    <string name="stream_m3u_found">تم العثور على %1$d بثًا — اضغط للتشغيل</string>
 </resources>

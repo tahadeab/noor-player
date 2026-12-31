@@ -122,4 +122,10 @@ interface MediaDao {
 
     @Query("SELECT COUNT(*) FROM playlist_items WHERE playlistId = :playlistId")
     fun getPlaylistItemCount(playlistId: Long): Flow<Int>
+
+    @Query("SELECT * FROM playlists ORDER BY name ASC")
+    suspend fun getAllPlaylistsOnce(): List<PlaylistEntity>
+
+    @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY id ASC")
+    suspend fun getPlaylistItemsOnce(playlistId: Long): List<PlaylistItemEntity>
 }
