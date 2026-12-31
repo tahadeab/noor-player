@@ -3,7 +3,7 @@
 Last updated: 2026-12-31
 
 ## Release baseline
-- Latest published release: **v2.1.0** (`versionCode` 12, tag `v2.1.0`) — full visual redesign "Warm light on ink"; release workflow run recorded after publication.
+- Latest published release: **v2.1.0** (`versionCode` 12, tag `v2.1.0`) — full visual redesign "Warm light on ink"; Release run `52953154931` success (signed APK 18,656,469 bytes + `.sha256`).
 - Previous release: **v2.0.0** (`versionCode` 11, tag `v2.0.0`), signed release APK 18,664,309 bytes + `.sha256` published by Release run `52944960710`.
 - Earlier releases: v1.9.0 (21,653,285 bytes), v1.8.0 (21,612,019 bytes), v1.6.0 (21,549,623 bytes), v1.5.0 (21,026,339 bytes).
 - applicationId and namespace both `com.tahadeab.noorplayer`; Room DB version 3 (`mx_player_db`).
@@ -18,7 +18,7 @@ Last updated: 2026-12-31
 | M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Implemented and Android CI green (run `52754560937`, 24 unit tests); tagged v1.8.0 |
 | M5 Network/privacy/vault/file management/backup | v1.9.0 | Implemented and Android CI green on `57f4a64` (run `52942812627`); tagged v1.9.0 |
 | M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Implemented and Android CI green on `04b4092` (run `52944423668`); tagged v2.0.0; Release APK run `52944960710` success (APK 18,664,309 bytes + `.sha256`) |
-| M7 Full visual redesign (all screens, components, icon, colours) | v2.1.0 | Implemented; Android CI green on `79b5cb3` (run `52950467269`); vault/streams follow-up + docs/version on top; tagged v2.1.0 |
+| M7 Full visual redesign (all screens, components, icon, colours) | v2.1.0 | Implemented; Android CI green on `79b5cb3` (run `52950467269`); vault/streams follow-up + docs/version on `0c3dd4f` (CI run `52952605807` green); tagged v2.1.0; Release run `52953154931` success |
 
 ## M1 delivered and CI-verified (commit `05ed761`, CI run `52749593051`)
 - Encrypted vault: chunked AES-256-GCM via Android Keystore (`VaultStore`/`VaultCrypto`), salted PBKDF2-HMAC-SHA256 PIN with 5-attempt lockout (`VaultAuth`/`VaultRepository`), no default PIN, legacy plaintext PIN migrated then cleared, legacy hidden items kept as explicit migration list, encrypted import verified (size + SHA-256) before commit, read-only non-exported `VaultContentProvider` streams decrypted bytes (no plaintext temp files), export to app external files dir, `FLAG_SECURE` + lock on `ON_STOP`.
