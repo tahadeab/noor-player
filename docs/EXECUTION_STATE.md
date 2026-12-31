@@ -3,8 +3,9 @@
 Last updated: 2026-12-30
 
 ## Release baseline
-- Latest published release: **v1.5.0** (`versionCode` 6, tag `v1.5.0`), signed release APK 21,026,339 bytes + `.sha256` published by Release run `52750129723`.
-- Working version: **v2.0.0** (`versionCode` 11), applicationId and namespace both `com.tahadeab.noorplayer`. v1.9.0 tagged and released (release run `52943289531` success, APK 21,653,285 bytes + `.sha256`).
+- Latest published release: **v2.0.0** (`versionCode` 11, tag `v2.0.0`), signed release APK 18,664,309 bytes + `.sha256` published by Release run `52944960710`.
+- Earlier releases: v1.9.0 (21,653,285 bytes), v1.8.0 (21,612,019 bytes), v1.6.0 (21,549,623 bytes), v1.5.0 (21,026,339 bytes).
+- applicationId and namespace both `com.tahadeab.noorplayer`; Room DB version 3 (`mx_player_db`).
 
 ## Milestones
 
@@ -15,7 +16,7 @@ Last updated: 2026-12-30
 | M3 Video engine + diagnostics | v1.7.0 | Implemented in working tree and Android CI green (run `52754560937`); folded into v1.8.0 release |
 | M4 Arabic subtitles, dual subs, transcript, music | v1.8.0 | Implemented and Android CI green (run `52754560937`, 24 unit tests); tagged v1.8.0 |
 | M5 Network/privacy/vault/file management/backup | v1.9.0 | Implemented and Android CI green on `57f4a64` (run `52942812627`); tagged v1.9.0 |
-| M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Implemented and Android CI green on `bfa222c` (run `52943591245`); tagged v2.0.0 |
+| M6 Study Mode, AI runtime/model management, performance, release readiness | v2.0.0 | Implemented and Android CI green on `04b4092` (run `52944423668`); tagged v2.0.0; Release APK run `52944960710` success (APK 18,664,309 bytes + `.sha256`) |
 
 ## M1 delivered and CI-verified (commit `05ed761`, CI run `52749593051`)
 - Encrypted vault: chunked AES-256-GCM via Android Keystore (`VaultStore`/`VaultCrypto`), salted PBKDF2-HMAC-SHA256 PIN with 5-attempt lockout (`VaultAuth`/`VaultRepository`), no default PIN, legacy plaintext PIN migrated then cleared, legacy hidden items kept as explicit migration list, encrypted import verified (size + SHA-256) before commit, read-only non-exported `VaultContentProvider` streams decrypted bytes (no plaintext temp files), export to app external files dir, `FLAG_SECURE` + lock on `ON_STOP`.

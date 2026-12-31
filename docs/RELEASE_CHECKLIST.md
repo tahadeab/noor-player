@@ -30,4 +30,4 @@
 - v1.6.0 (M2): Release run `52752659299` success, APK 21,549,623 bytes + `.sha256`.
 - v1.8.0 (M3+M4): Release run `52754959559` success, APK 21,612,019 bytes + `.sha256`.
 - v1.9.0 (M5): Release run `52943289531` success, APK 21,653,285 bytes + `.sha256`.
-- v2.0.0 (M6): see `docs/EXECUTION_STATE.md` after tag release completes; in-app update verification on a physical device remains pending.
+- v2.0.0 (M6): Release run `52944960710` success, APK 18,664,309 bytes + `.sha256`; in-app update verification on a physical device remains pending.
