@@ -27,8 +27,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
-import coil.size.height
-import coil.size.width
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -159,8 +157,8 @@ class AudioArtworkFetcher private constructor(
             runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                val targetWidth = options.size.width.coerceAtLeast(1)
-                val targetHeight = options.size.height.coerceAtLeast(1)
+                val targetWidth = (options.size.width as? coil.size.Dimension.Pixels)?.px ?: 512
+                val targetHeight = (options.size.height as? coil.size.Dimension.Pixels)?.px ?: 512
                 var sampleSize = 1
                 if (bounds.outWidth > 0 && bounds.outHeight > 0) {
                     while (
