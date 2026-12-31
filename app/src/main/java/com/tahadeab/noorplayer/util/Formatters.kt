@@ -30,7 +30,7 @@ object Formatters {
         val mins = (totalSecs % 3600) / 60
         val secs = totalSecs % 60
         return if (hours > 0) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, mins, secs)
+            String.format(Locale.US, "%02d:%02d:%02d", hours, mins, secs)
         } else {
             String.format(Locale.US, "%02d:%02d", mins, secs)
         }
