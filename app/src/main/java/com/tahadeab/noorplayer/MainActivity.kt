@@ -692,17 +692,7 @@ fun MXPlayerApp(
                                 hasPermission = hasVideoPermission,
                                 isScanning = isScanning,
                                 onRequestPermission = { requestMediaPermissions(includeAudio = true) },
-                                onRescan = { viewModel.refreshLibrary() },
-                                onExportBackup = { backupExportLauncher.launch("noor-player-backup.json") },
-                                onImportBackup = { backupImportLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
-                                onClearCache = {
-                                    exportScope.launch {
-                                        withContext(Dispatchers.IO) {
-                                            context.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-                                        }
-                                        Toast.makeText(context, context.getString(R.string.cache_cleared), Toast.LENGTH_SHORT).show()
-                                    }
-                                }
+                                onRescan = { viewModel.refreshLibrary() }
                             )
 
                             MXNavTab.MUSIC -> AudioPlayerScreen(
