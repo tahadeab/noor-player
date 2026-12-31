@@ -4,6 +4,21 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v2.0.0] - 2026-12-31
+
+### Study Mode (M6)
+- Room v3 with non-destructive `MIGRATION_2_3` creating `study_notes` (tested in `DatabaseMigrationTest.migration2To3CreatesStudyNotesTableWithoutDataLoss`).
+- In-player Study notes sheet: save timestamped notes/bookmarks at the current playback position, tap a note to seek, delete notes, and export all notes for the media as Markdown to the app documents folder.
+- Pure Markdown exporter (`study/StudyNotesExporter.kt`) with unit tests.
+
+### Optional on-device AI
+- Added `OnDeviceAiRuntime` contract, capability enum, `UnavailableAiRuntime` (honest disabled default) and `AiModelManager` (validated local import, listing, SHA-256, safe delete) with unit tests.
+- No AI runtime or model is bundled; no model is downloaded; AI features remain visibly disabled. Removed unused legacy Firebase AI/AppCheck dependencies and Firebase BOM from the app build.
+
+### Release readiness
+- Documentation set updated for v2.0.0 (`EXECUTION_STATE`, `AI_MODELS`, `PERFORMANCE`, `RELEASE_CHECKLIST`, `TEST_MATRIX`, `FEATURE_MATRIX`).
+- Android CI green with the full unit test suite (no allowlist, no retries).
+
 ## [v1.9.0] - 2026-12-31
 
 ### Network, privacy & vault (M5)

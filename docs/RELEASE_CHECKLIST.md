@@ -24,3 +24,10 @@
 ## Rollback / incident
 - Never force-push `main` or delete release assets of a published version. Publish a fix release with a higher versionCode.
 - If signing secrets are missing or a debug artifact was attempted, stop the release and fix secrets before re-running.
+
+## Verified releases
+- v1.5.0 (M1): Release run `52750129723` success, APK 21,026,339 bytes + `.sha256`.
+- v1.6.0 (M2): Release run `52752659299` success, APK 21,549,623 bytes + `.sha256`.
+- v1.8.0 (M3+M4): Release run `52754959559` success, APK 21,612,019 bytes + `.sha256`.
+- v1.9.0 (M5): Release run `52943289531` success, APK 21,653,285 bytes + `.sha256`.
+- v2.0.0 (M6): see `docs/EXECUTION_STATE.md` after tag release completes; in-app update verification on a physical device remains pending.

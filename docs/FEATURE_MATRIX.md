@@ -32,6 +32,6 @@ Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pe
 | Architecture | Room migrations | v1 only | ✅ v2 migration + test | ✅ |
 | Architecture | Namespace rename to com.tahadeab.noorplayer | ❌ | ❌ | M2 |
 | Music | Playlists, LRC lyrics, audio processing | playlists table only | same | Done M4: playlist CRUD, synced LRC lyrics; audio processing pending M5+ |
-| Study | Study Mode (notes, timestamps, focus) | ❌ | ❌ | M6 |
-| AI | On-device optional AI (translation/summary) | ❌ | ❌ | M6 |
-| Backup | Settings/vault backup & restore | ❌ | ❌ | M5 |
+| Study | Study Mode (notes, timestamps, focus) | ❌ | ❌ | Done M6: timestamped notes/bookmarks, seek, Markdown export (focus timer pending) |
+| AI | On-device optional AI (translation/summary) | ❌ | ❌ | M6: interfaces + model manager only; runtime not bundled (honestly disabled) |
+| Backup | Settings/vault backup & restore | ❌ | ❌ | Done M5: non-secret settings/streams/playlists/favorites JSON export/import; vault intentionally excluded |

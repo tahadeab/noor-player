@@ -1,11 +1,15 @@
 # AI Models
 
-## Status
-Optional on-device AI (e.g. Arabic subtitle translation, summaries, study assistance) is planned for M6. No AI feature is active in v1.5.0 and the core app works fully offline without any model.
+## Status (v2.0.0)
+Optional on-device AI is intentionally **disabled** in this release: no AI runtime or model is bundled, and no model is downloaded automatically. The core player, subtitles, transcript, lyrics, playlists, vault and Study Mode work fully offline without any model. The legacy unused `firebase.ai` / `firebase.appcheck` dependencies were removed from the app build.
 
-## Constraints for M6
+## Shipped interfaces
+- `ai/AiRuntime.kt`: `OnDeviceAiRuntime` contract (`availability()`, `loadedModels()`, `translate()`, `summarize()`) and capability enum (`TRANSLATE_SUBTITLES`, `SUMMARIZE_TRANSCRIPT`, `EXPLAIN_SELECTION`).
+- `UnavailableAiRuntime`: honest default reporting "No on-device AI runtime is bundled in this build." Every request fails with a clear error instead of returning fabricated output.
+- `AiModelManager`: user-controlled app-private model storage. `importModel()` validates extension (`gguf`, `ggml`, `bin`, `tflite`, `onnx`), non-empty file, size limit (4 GiB default), copies into app storage and computes SHA-256; `listModels()` reports stored models; `deleteModel()` rejects path traversal. It never downloads or uploads anything.
+
+## Constraints for any future runtime
 - On-device inference only by default; no paid API dependencies, no silent upload of media/subtitles.
-- No model is bundled or downloaded automatically. Users explicitly choose and manage models in a Model Manager; downloads show size, source, license and checksum, and are verified before use.
+- No model is bundled or downloaded automatically. Users explicitly choose and manage models in a Model Manager; downloads (if ever added) must show size, source, license and checksum, and be verified before use.
 - The runtime must be a real, tested on-device runtime; if a runtime or model is unavailable, AI features stay visibly disabled rather than showing fake results.
 - Model licenses must be recorded in `THIRD_PARTY_LICENSES.md`; model files are not committed to git.
-- The existing `firebase.ai` dependency in the build is legacy scaffolding and is not used for user data; it will be removed or explicitly isolated in M6.

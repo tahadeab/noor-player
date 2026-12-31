@@ -24,3 +24,10 @@
 - Use `PlaybackDiagnostics` dropped-frame counter and decoder name for real per-device decoder comparisons.
 - Collect frame timing via `adb shell dumpsys gfxinfo` and memory via `dumpsys meminfo` during M6 device pass.
 - No numbers in this document are claimed as measured until recorded from a real run.
+
+## v2.0.0 notes
+- Timeline previews: extracted on IO dispatcher, quantised to 250 ms buckets, held in a 24-frame in-memory LRU (`TimelinePreviewCache`), released with the player; no disk cache or writes.
+- LRC parsing and subtitle parsing run off the main thread; tracks/subtitle selection uses Media3 overrides rather than rebuilding the player.
+- Study notes are indexed by Room with a single new table; Markdown export happens on IO.
+- Legacy unused Firebase AI/AppCheck dependencies removed from the release APK; app has no analytics/ads/telemetry SDKs.
+- No on-device performance benchmarks exist because there is no local emulator/device; numbers must be measured on the SM-N970U / Tab S8 before claiming targets.
