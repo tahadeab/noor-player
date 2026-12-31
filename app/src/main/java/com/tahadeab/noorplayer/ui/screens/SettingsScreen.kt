@@ -71,10 +71,10 @@ import com.tahadeab.noorplayer.util.AppLocale
 import kotlinx.coroutines.launch
 
 private fun themeSwatch(mode: MXThemeMode): List<Color> = when (mode) {
-    MXThemeMode.SYSTEM -> listOf(Color(0xFF16324A), Color(0xFF6C5CE7))
-    MXThemeMode.DARK -> listOf(Color(0xFF16181F), Color(0xFF6C5CE7))
-    MXThemeMode.AMOLED -> listOf(Color(0xFF000000), Color(0xFF22D3EE))
-    MXThemeMode.LIGHT -> listOf(Color(0xFFF7F8FC), Color(0xFF6C5CE7))
+    MXThemeMode.SYSTEM -> listOf(Color(0xFF0B0D12), Color(0xFFE8A94B))
+    MXThemeMode.DARK -> listOf(Color(0xFF111319), Color(0xFFE8A94B))
+    MXThemeMode.AMOLED -> listOf(Color(0xFF000000), Color(0xFFE8A94B))
+    MXThemeMode.LIGHT -> listOf(Color(0xFFF7F4EE), Color(0xFFB4701A))
     MXThemeMode.DYNAMIC -> listOf(Color(0xFFEADDFF), Color(0xFF6750A4))
 }
 
@@ -702,7 +702,7 @@ private fun SettingsGroupHeader(title: String, icon: ImageVector) {
         Icon(
             icon,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(18.dp)
         )
         Spacer(Modifier.width(8.dp))
@@ -710,6 +710,7 @@ private fun SettingsGroupHeader(title: String, icon: ImageVector) {
             text = title,
             fontWeight = FontWeight.SemiBold,
             fontSize = 14.sp,
+            letterSpacing = 0.2.sp,
             color = MaterialTheme.colorScheme.onSurface
         )
     }

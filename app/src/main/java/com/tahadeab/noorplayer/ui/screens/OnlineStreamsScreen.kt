@@ -101,8 +101,20 @@ fun OnlineStreamsScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Button(onClick = onOpenNetworkStreamDialog) {
-                        Text(stringResource(R.string.play))
+                    Surface(
+                        onClick = onOpenNetworkStreamDialog,
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                        ) {
+                            Icon(Icons.Outlined.AddLink, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Text(stringResource(R.string.streams_add), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }

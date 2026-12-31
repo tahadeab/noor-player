@@ -10,6 +10,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import com.tahadeab.noorplayer.data.model.MXThemeMode
 
@@ -20,36 +21,15 @@ object NoorAppearance {
 
     fun getAccent(context: Context): NoorAccent {
         val name = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_ACCENT, NoorAccent.VIOLET.name)
-        return runCatching { NoorAccent.valueOf(name ?: NoorAccent.VIOLET.name) }
-            .getOrDefault(NoorAccent.VIOLET)
+            .getString(KEY_ACCENT, NoorAccent.AMBER.name)
+        return runCatching { NoorAccent.valueOf(name ?: NoorAccent.AMBER.name) }
+            .getOrDefault(NoorAccent.AMBER)
     }
 
     fun setAccent(context: Context, accent: NoorAccent) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putString(KEY_ACCENT, accent.name).apply()
     }
-}
-
-private fun withAccent(scheme: androidx.compose.material3.ColorScheme, accent: NoorAccent): androidx.compose.material3.ColorScheme {
-    if (accent == NoorAccent.VIOLET) return scheme
-    val primary = accent.color
-    val isDark = scheme.background.luminance() < 0.5f
-    return scheme.copy(
-        primary = primary,
-        onPrimary = Color.White,
-        primaryContainer = if (isDark) primary.copy(alpha = 0.26f).compositeOver(scheme.surface)
-        else primary.copy(alpha = 0.16f).compositeOver(scheme.surface),
-        onPrimaryContainer = if (isDark) Color(0xFFEDEBFF) else primary.copy(alpha = 0.95f).compositeOver(Color.Black),
-        secondary = NoorSecondary,
-        onSecondary = Color(0xFF06262B)
-    )
-}
-
-private fun Color.luminance(): Float {
-    fun channel(c: Float): Float =
-        if (c <= 0.03928f) c / 12.92f else Math.pow(((c + 0.055f) / 1.055f).toDouble(), 2.4).toFloat()
-    return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
 }
 
 private fun Color.compositeOver(background: Color): Color {
@@ -62,6 +42,24 @@ private fun Color.compositeOver(background: Color): Color {
     )
 }
 
+private fun withAccent(
+    scheme: androidx.compose.material3.ColorScheme,
+    accent: NoorAccent
+): androidx.compose.material3.ColorScheme {
+    if (accent == NoorAccent.AMBER) return scheme
+    val primary = accent.color
+    val isDark = scheme.background.luminance() < 0.5f
+    val onPrimary = if (primary.luminance() > 0.45f) Color(0xFF1A1206) else Color.White
+    return scheme.copy(
+        primary = primary,
+        onPrimary = onPrimary,
+        primaryContainer = if (isDark) primary.copy(alpha = 0.24f).compositeOver(scheme.surface)
+        else primary.copy(alpha = 0.16f).compositeOver(scheme.surface),
+        onPrimaryContainer = if (isDark) primary.copy(alpha = 0.35f).compositeOver(Color.White)
+        else primary.copy(alpha = 0.85f).compositeOver(Color.Black)
+    )
+}
+
 private fun noorDarkScheme(
     background: Color = NoorDarkBackground,
     surface: Color = NoorDarkSurface,
@@ -70,17 +68,17 @@ private fun noorDarkScheme(
     outline: Color = NoorDarkOutline
 ) = darkColorScheme(
     primary = NoorPrimary,
-    onPrimary = Color.White,
-    primaryContainer = Color(0xFF2C2758),
-    onPrimaryContainer = Color(0xFFE6E2FF),
+    onPrimary = Color(0xFF231603),
+    primaryContainer = Color(0xFF3B2A10),
+    onPrimaryContainer = Color(0xFFFFDCA8),
     secondary = NoorSecondary,
-    onSecondary = Color(0xFF06262B),
-    secondaryContainer = Color(0xFF123942),
-    onSecondaryContainer = Color(0xFFC7F4FC),
+    onSecondary = Color(0xFF052621),
+    secondaryContainer = Color(0xFF123831),
+    onSecondaryContainer = Color(0xFFC4F3E8),
     tertiary = NoorTertiary,
-    onTertiary = Color(0xFF33240A),
-    tertiaryContainer = Color(0xFF3A2D16),
-    onTertiaryContainer = Color(0xFFFBE3BC),
+    onTertiary = Color(0xFF0A1D33),
+    tertiaryContainer = Color(0xFF1A2F4A),
+    onTertiaryContainer = Color(0xFFD6E6FF),
     background = background,
     onBackground = NoorDarkOnSurface,
     surface = surface,
@@ -111,18 +109,18 @@ private val NoorAmoledScheme = noorDarkScheme(
 )
 
 private val NoorLightScheme = lightColorScheme(
-    primary = NoorPrimary,
+    primary = Color(0xFFB4701A),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE7E3FF),
-    onPrimaryContainer = Color(0xFF231A6B),
-    secondary = Color(0xFF0E8FA3),
+    primaryContainer = Color(0xFFFFE2B8),
+    onPrimaryContainer = Color(0xFF3A2300),
+    secondary = Color(0xFF1F8A78),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFCDF4FA),
-    onSecondaryContainer = Color(0xFF06343C),
-    tertiary = Color(0xFF9A6400),
+    secondaryContainer = Color(0xFFC7F0E8),
+    onSecondaryContainer = Color(0xFF052E28),
+    tertiary = Color(0xFF3F6DB5),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFE3B3),
-    onTertiaryContainer = Color(0xFF321E00),
+    tertiaryContainer = Color(0xFFD6E4FF),
+    onTertiaryContainer = Color(0xFF0A1D33),
     background = NoorLightBackground,
     onBackground = NoorLightOnSurface,
     surface = NoorLightSurface,
@@ -145,7 +143,7 @@ private val NoorLightScheme = lightColorScheme(
 @Composable
 fun NoorTheme(
     themeMode: MXThemeMode = MXThemeMode.DARK,
-    accent: NoorAccent = NoorAccent.VIOLET,
+    accent: NoorAccent = NoorAccent.AMBER,
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -168,6 +166,7 @@ fun NoorTheme(
     MaterialTheme(
         colorScheme = scheme,
         typography = Typography,
+        shapes = NoorShapes,
         content = content
     )
 }

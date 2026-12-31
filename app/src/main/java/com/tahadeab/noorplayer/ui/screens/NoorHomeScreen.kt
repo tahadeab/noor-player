@@ -17,16 +17,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.MusicNote
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Tune
@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,9 +47,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,9 +58,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.ui.components.NoorBadge
 import com.tahadeab.noorplayer.ui.components.NoorEmptyState
 import com.tahadeab.noorplayer.ui.components.NoorSectionHeader
 import com.tahadeab.noorplayer.ui.components.NoorSwitchRow
+import com.tahadeab.noorplayer.ui.components.NoorThumbnail
 
 @Composable
 fun NoorHomeScreen(
@@ -95,41 +99,12 @@ fun NoorHomeScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
         modifier = Modifier
             .fillMaxSize()
             .testTag("home_screen")
     ) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.home_greeting),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.home_subtitle, videos.size, audio.size),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = { showCustomize = true },
-                    modifier = Modifier.testTag("home_customize_button")
-                ) {
-                    Icon(
-                        Icons.Outlined.Tune,
-                        contentDescription = stringResource(R.string.home_sections_title),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-
         if (!hasVideoPermission && videos.isEmpty()) {
             item {
                 NoorEmptyState(
@@ -144,22 +119,44 @@ fun NoorHomeScreen(
 
         if ("continue_watching" in homeSections && continueWatching.isNotEmpty()) {
             item {
-                NoorSectionHeader(title = stringResource(R.string.home_continue_watching))
+                NoorSectionHeader(
+                    title = stringResource(R.string.home_continue_watching),
+                    actionLabel = stringResource(R.string.home_sections_title),
+                    onAction = { showCustomize = true }
+                )
             }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(continueWatching, key = { it.id }) { item ->
-                        HomeMediaTile(
-                            title = item.title,
-                            subtitle = stringResource(
-                                R.string.home_progress_subtitle,
-                                formatTime(item.lastPositionMs),
-                                formatTime(item.durationMs)
-                            ),
-                            icon = Icons.Outlined.PlayCircle,
-                            onClick = { onPlayVideo(item) },
-                            testTag = "home_continue_${item.id}"
-                        )
+                val hero = continueWatching.first()
+                HeroContinueCard(
+                    item = hero,
+                    subtitle = stringResource(
+                        R.string.home_progress_subtitle,
+                        formatTime(hero.lastPositionMs),
+                        formatTime(hero.durationMs)
+                    ),
+                    formatTime = formatTime,
+                    onClick = { onPlayVideo(hero) }
+                )
+            }
+            if (continueWatching.size > 1) {
+                item {
+                    Spacer(Modifier.height(10.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        items(continueWatching.drop(1), key = { it.id }) { item ->
+                            PosterMediaCard(
+                                item = item,
+                                subtitle = stringResource(
+                                    R.string.home_progress_subtitle,
+                                    formatTime(item.lastPositionMs),
+                                    formatTime(item.durationMs)
+                                ),
+                                badge = formatTime(item.durationMs),
+                                progress = if (item.durationMs > 0L)
+                                    item.lastPositionMs.toFloat() / item.durationMs else 0f,
+                                onClick = { onPlayVideo(item) },
+                                testTag = "home_continue_${item.id}"
+                            )
+                        }
                     }
                 }
             }
@@ -170,14 +167,16 @@ fun NoorHomeScreen(
                 NoorSectionHeader(title = stringResource(R.string.home_recently_added))
             }
             item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(recentlyAdded, key = { it.id }) { item ->
-                        HomeMediaTile(
-                            title = item.title,
+                        PosterMediaCard(
+                            item = item,
                             subtitle = listOf(item.resolution, formatSize(item.fileSize))
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · "),
-                            icon = Icons.Outlined.Movie,
+                            badge = formatTime(item.durationMs),
+                            progress = if (item.lastPositionMs > 0L && item.durationMs > 0L)
+                                item.lastPositionMs.toFloat() / item.durationMs else 0f,
                             onClick = { onPlayVideo(item) },
                             testTag = "home_recent_${item.id}"
                         )
@@ -190,19 +189,83 @@ fun NoorHomeScreen(
             item {
                 NoorSectionHeader(title = stringResource(R.string.home_continue_listening))
             }
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(continueListening, key = { it.id }) { item ->
-                        HomeMediaTile(
-                            title = item.title,
-                            subtitle = stringResource(
+            items(continueListening, key = { "audio_${it.id}" }) { item ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onPlayAudio(item) }
+                        .padding(vertical = 6.dp)
+                        .testTag("home_listen_${item.id}")
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                                    )
+                                )
+                            )
+                    ) {
+                        Icon(
+                            Icons.Outlined.Headphones,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = stringResource(
                                 R.string.home_progress_subtitle,
                                 formatTime(item.lastPositionMs),
                                 formatTime(item.durationMs)
                             ),
-                            icon = Icons.Outlined.Headphones,
-                            onClick = { onPlayAudio(item) },
-                            testTag = "home_listen_${item.id}"
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        val progress = if (item.durationMs > 0L)
+                            (item.lastPositionMs.toFloat() / item.durationMs).coerceIn(0f, 1f) else 0f
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(3.dp)
+                                .clip(CircleShape),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer)
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.play),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
@@ -214,8 +277,8 @@ fun NoorHomeScreen(
                 NoorSectionHeader(title = stringResource(R.string.home_quick_actions))
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         QuickAction(
                             icon = Icons.Outlined.Link,
                             label = stringResource(R.string.home_quick_streams),
@@ -231,7 +294,7 @@ fun NoorHomeScreen(
                             testTag = "home_quick_vault"
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         QuickAction(
                             icon = Icons.Outlined.Refresh,
                             label = stringResource(R.string.home_quick_rescan),
@@ -240,14 +303,14 @@ fun NoorHomeScreen(
                             testTag = "home_quick_rescan"
                         )
                         QuickAction(
-                            icon = Icons.Outlined.GraphicEq,
+                            icon = Icons.Outlined.Cast,
                             label = stringResource(R.string.home_quick_cast),
                             onClick = onOpenCast,
                             modifier = Modifier.weight(1f),
                             testTag = "home_quick_cast"
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         QuickAction(
                             icon = Icons.Outlined.Settings,
                             label = stringResource(R.string.home_quick_settings),
@@ -255,7 +318,13 @@ fun NoorHomeScreen(
                             modifier = Modifier.weight(1f),
                             testTag = "home_quick_settings"
                         )
-                        Spacer(modifier = Modifier.weight(1f))
+                        QuickAction(
+                            icon = Icons.Outlined.Tune,
+                            label = stringResource(R.string.home_sections_title),
+                            onClick = { showCustomize = true },
+                            modifier = Modifier.weight(1f),
+                            testTag = "home_quick_customize"
+                        )
                     }
                 }
             }
@@ -263,22 +332,39 @@ fun NoorHomeScreen(
 
         if (isScanning) {
             item {
-                Text(
-                    text = stringResource(R.string.rescanning),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(vertical = 4.dp)
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                ) {
+                    Icon(
+                        Icons.Outlined.GraphicEq,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = stringResource(R.string.rescanning),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
-
-        item { Spacer(Modifier.height(12.dp)) }
     }
 
     if (showCustomize) {
         AlertDialog(
             onDismissRequest = { showCustomize = false },
-            title = { Text(stringResource(R.string.home_sections_title)) },
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            shape = RoundedCornerShape(24.dp),
+            title = {
+                Text(
+                    stringResource(R.string.home_sections_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     HomeSectionToggle("continue_watching", R.string.home_section_continue_watching, homeSections, onToggleSection)
@@ -319,55 +405,170 @@ private fun HomeSectionToggle(
 }
 
 @Composable
-private fun HomeMediaTile(
-    title: String,
+private fun HeroContinueCard(
+    item: MediaItemEntity,
     subtitle: String,
-    icon: ImageVector,
-    onClick: () -> Unit,
-    testTag: String
+    formatTime: (Long) -> String,
+    onClick: () -> Unit
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(16.dp),
+    val progress = if (item.durationMs > 0L)
+        (item.lastPositionMs.toFloat() / item.durationMs).coerceIn(0f, 1f) else 0f
+    Box(
         modifier = Modifier
-            .width(190.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .fillMaxWidth()
+            .height(210.dp)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick)
-            .testTag(testTag)
+            .testTag("home_continue_${item.id}")
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(88.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(34.dp)
+        NoorThumbnail(
+            item = item,
+            modifier = Modifier.fillMaxSize(),
+            cornerRadius = 24.dp
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        0f to Color.Black.copy(alpha = 0.05f),
+                        0.55f to Color.Black.copy(alpha = 0.45f),
+                        1f to Color.Black.copy(alpha = 0.9f)
+                    )
                 )
-            }
-            Spacer(Modifier.height(8.dp))
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.42f))
+        ) {
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = stringResource(R.string.play),
+                tint = Color.White,
+                modifier = Modifier.size(32.dp)
+            )
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
             Text(
-                text = title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = item.title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                color = Color.White.copy(alpha = 0.78f),
+                maxLines = 1
             )
+            Spacer(Modifier.height(8.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.22f))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
         }
+        NoorBadge(
+            text = formatTime(item.durationMs),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(12.dp)
+        )
+    }
+}
+
+@Composable
+private fun PosterMediaCard(
+    item: MediaItemEntity,
+    subtitle: String,
+    badge: String,
+    progress: Float,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Column(
+        modifier = Modifier
+            .width(168.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(98.dp)
+        ) {
+            NoorThumbnail(
+                item = item,
+                modifier = Modifier.fillMaxSize(),
+                cornerRadius = 16.dp
+            )
+            if (badge.isNotBlank() && badge != "00:00") {
+                NoorBadge(
+                    text = badge,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(6.dp)
+                )
+            }
+            if (progress > 0f) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.25f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(progress.coerceIn(0f, 1f))
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = item.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -380,29 +581,27 @@ private fun QuickAction(
     testTag: String
 ) {
     Surface(
+        onClick = onClick,
         color = MaterialTheme.colorScheme.surfaceContainer,
-        shape = RoundedCornerShape(16.dp),
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .testTag(testTag)
+        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.testTag(testTag)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 13.dp)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.primaryContainer)
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Spacer(Modifier.width(10.dp))

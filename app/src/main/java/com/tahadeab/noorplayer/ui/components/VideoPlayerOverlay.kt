@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.AspectRatio
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -280,8 +281,8 @@ fun VideoPlayerOverlay(
                     DropdownMenu(
                         expanded = showMoreMenu,
                         onDismissRequest = { showMoreMenu = false },
-                        containerColor = Color(0xFF161A24),
-                        shape = RoundedCornerShape(14.dp)
+                        containerColor = Color(0xFF15171F),
+                        shape = RoundedCornerShape(18.dp)
                     ) {
                         DropdownMenuItem(
                             text = {
@@ -318,7 +319,7 @@ fun VideoPlayerOverlay(
                         if (onOpenStudyNotes != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.player_study_notes), color = Color.White) },
-                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = Color.White) },
+                                leadingIcon = { Icon(Icons.Default.EditNote, contentDescription = null, tint = primary) },
                                 onClick = {
                                     showMoreMenu = false
                                     onOpenStudyNotes()

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -34,12 +36,10 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.QueueMusic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -56,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -73,6 +75,9 @@ import com.tahadeab.noorplayer.playback.lyrics.LrcParser
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
 import com.tahadeab.noorplayer.ui.components.AddToPlaylistDialog
 import com.tahadeab.noorplayer.ui.components.MediaPermissionPrompt
+import com.tahadeab.noorplayer.ui.components.NoorChip
+import com.tahadeab.noorplayer.ui.components.NoorEmptyState
+import com.tahadeab.noorplayer.ui.components.NoorThumbnail
 import com.tahadeab.noorplayer.ui.components.PlaylistsDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -149,43 +154,14 @@ fun AudioPlayerScreen(
     }
 
     if (audioFiles.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Outlined.LibraryMusic,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(34.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = if (isScanning) stringResource(R.string.rescanning) else stringResource(R.string.no_audio_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (!isScanning) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.no_audio_desc),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    TextButton(onClick = onRescan) {
-                        Text(stringResource(R.string.rescan))
-                    }
-                }
-            }
-        }
+        NoorEmptyState(
+            icon = Icons.Outlined.LibraryMusic,
+            title = if (isScanning) stringResource(R.string.rescanning) else stringResource(R.string.no_audio_title),
+            description = stringResource(R.string.no_audio_desc),
+            actionLabel = if (isScanning) null else stringResource(R.string.rescan),
+            onAction = if (isScanning) null else onRescan,
+            modifier = Modifier.fillMaxSize()
+        )
         return
     }
 
@@ -207,52 +183,49 @@ fun AudioPlayerScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = pluralStringResource(R.plurals.count_tracks, audioFiles.size, audioFiles.size),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TextButton(
+                Text(
+                    text = pluralStringResource(R.plurals.count_tracks, audioFiles.size, audioFiles.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                NoorChip(
+                    label = stringResource(R.string.playlists_title),
+                    selected = false,
                     onClick = { showPlaylistsDialog = true },
+                    icon = Icons.Outlined.QueueMusic,
                     modifier = Modifier.testTag("music_playlists_button")
-                ) {
-                    Icon(Icons.Outlined.QueueMusic, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.playlists_title))
-                }
-                TextButton(
+                )
+                NoorChip(
+                    label = stringResource(R.string.music_equalizer),
+                    selected = false,
                     onClick = onOpenEqualizer,
+                    icon = Icons.Outlined.GraphicEq,
                     modifier = Modifier.testTag("music_equalizer_button")
-                ) {
-                    Icon(Icons.Outlined.GraphicEq, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(stringResource(R.string.music_equalizer))
-                }
+                )
             }
 
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 110.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .weight(1f)
                     .testTag("audio_files_list")
             ) {
                 items(audioFiles, key = { it.id }) { audio ->
                     val isCurrent = activeAudio?.id == audio.id
-
                     Surface(
                         color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer
                         else MaterialTheme.colorScheme.surfaceContainer,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable {
                                 onPlayAudio(audio)
                                 showFullAudioPlayer = true
@@ -261,42 +234,49 @@ fun AudioPlayerScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(10.dp)
+                            modifier = Modifier.padding(8.dp)
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(
-                                        if (isCurrent) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.surfaceContainerHighest
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.MusicNote,
-                                    contentDescription = null,
-                                    tint = if (isCurrent) MaterialTheme.colorScheme.onPrimary
-                                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(22.dp)
+                            Box(modifier = Modifier.size(48.dp)) {
+                                NoorThumbnail(
+                                    item = audio,
+                                    modifier = Modifier.fillMaxSize(),
+                                    cornerRadius = 12.dp
                                 )
+                                if (isCurrent) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Color.Black.copy(alpha = 0.42f))
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPlaying) Icons.Filled.GraphicEq else Icons.Filled.PlayArrow,
+                                            contentDescription = stringResource(
+                                                if (isPlaying) R.string.music_playing else R.string.music_paused
+                                            ),
+                                            tint = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
+                                }
                             }
 
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Spacer(Modifier.width(12.dp))
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = audio.title,
-                                    fontWeight = FontWeight.Medium,
+                                    fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                                     fontSize = 14.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer
                                     else MaterialTheme.colorScheme.onSurface
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(Modifier.height(2.dp))
                                 Text(
-                                    text = "${audio.resolution} · ${formatTime(audio.durationMs)}",
+                                    text = formatTime(audio.durationMs),
                                     fontSize = 12.sp,
                                     color = if (isCurrent) MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                                     else MaterialTheme.colorScheme.onSurfaceVariant
@@ -314,16 +294,6 @@ fun AudioPlayerScreen(
                                     else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-
-                            if (isCurrent) {
-                                Icon(
-                                    Icons.Filled.PlayArrow,
-                                    contentDescription = stringResource(
-                                        if (isPlaying) R.string.music_playing else R.string.music_paused
-                                    ),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
                         }
                     }
                 }
@@ -335,50 +305,33 @@ fun AudioPlayerScreen(
             val progress = if (durationMs > 0) (currentPosMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 3.dp,
-                shape = RoundedCornerShape(18.dp),
+                shadowElevation = 10.dp,
+                shape = RoundedCornerShape(22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
                     .align(Alignment.BottomCenter)
+                    .clip(RoundedCornerShape(22.dp))
                     .clickable { showFullAudioPlayer = true }
                     .testTag("mini_audio_player")
             ) {
                 Column {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(3.dp)
-                            .padding(horizontal = 14.dp),
-                        color = MaterialTheme.colorScheme.primary,
-                        trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f)
-                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(10.dp)
+                        modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.primary),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Filled.MusicNote,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(20.dp)
+                        Box(modifier = Modifier.size(42.dp)) {
+                            NoorThumbnail(
+                                item = activeAudio,
+                                modifier = Modifier.fillMaxSize(),
+                                cornerRadius = 12.dp
                             )
                         }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
+                        Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 activeAudio.title,
-                                fontWeight = FontWeight.Medium,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 13.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -389,7 +342,6 @@ fun AudioPlayerScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-
                         IconButton(onClick = { playOffset(-1) }, modifier = Modifier.size(36.dp)) {
                             Icon(
                                 Icons.Filled.SkipPrevious,
@@ -397,19 +349,22 @@ fun AudioPlayerScreen(
                                 modifier = Modifier.size(22.dp)
                             )
                         }
-                        IconButton(
+                        Surface(
                             onClick = onTogglePlayPause,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
+                                .size(42.dp)
                                 .testTag("mini_player_play_pause")
                         ) {
-                            Icon(
-                                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(R.string.music_play_pause),
-                                tint = MaterialTheme.colorScheme.onPrimary
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(R.string.music_play_pause),
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
                         }
                         IconButton(onClick = { playOffset(1) }, modifier = Modifier.size(36.dp)) {
                             Icon(
@@ -419,16 +374,41 @@ fun AudioPlayerScreen(
                             )
                         }
                     }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp)
+                            .padding(bottom = 10.dp)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress)
+                                .height(3.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                        )
+                    }
                 }
             }
         }
 
-        // Fullscreen Now Playing sheet
+        // Fullscreen Now Playing
         if (showFullAudioPlayer && activeAudio != null) {
-            Surface(
-                color = MaterialTheme.colorScheme.background,
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                MaterialTheme.colorScheme.background,
+                                MaterialTheme.colorScheme.background
+                            )
+                        )
+                    )
                     .testTag("full_audio_player_screen")
             ) {
                 Column(
@@ -437,50 +417,84 @@ fun AudioPlayerScreen(
                         .fillMaxSize()
                         .statusBarsPadding()
                         .navigationBarsPadding()
-                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                        .padding(horizontal = 24.dp, vertical = 10.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        IconButton(onClick = { showFullAudioPlayer = false }) {
-                            Icon(
-                                Icons.Outlined.ExpandMore,
-                                contentDescription = stringResource(R.string.music_collapse),
-                                tint = MaterialTheme.colorScheme.onSurface
+                        Surface(
+                            onClick = { showFullAudioPlayer = false },
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.ExpandMore,
+                                    contentDescription = stringResource(R.string.music_collapse),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = stringResource(R.string.music_now_playing),
+                                fontSize = 10.sp,
+                                letterSpacing = 1.2.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = activeAudio.folderName,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
                             )
                         }
-                        Spacer(modifier = Modifier.weight(1f))
-                        Text(
-                            text = stringResource(R.string.music_now_playing),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(modifier = Modifier.weight(1f))
-                        IconButton(
+                        Spacer(Modifier.weight(1f))
+                        Surface(
                             onClick = {
                                 if (activeLyrics != null) showLyrics = !showLyrics else pickLyrics()
                             },
-                            modifier = Modifier.testTag("music_lyrics_button")
+                            shape = CircleShape,
+                            color = if (showLyrics && activeLyrics != null) MaterialTheme.colorScheme.primaryContainer
+                            else MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .testTag("music_lyrics_button")
                         ) {
-                            Icon(
-                                Icons.Filled.Subtitles,
-                                contentDescription = stringResource(R.string.music_lyrics),
-                                tint = if (showLyrics && activeLyrics != null) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.Subtitles,
+                                    contentDescription = stringResource(R.string.music_lyrics),
+                                    tint = if (showLyrics && activeLyrics != null) MaterialTheme.colorScheme.onPrimaryContainer
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
-                        IconButton(onClick = onOpenEqualizer) {
-                            Icon(
-                                Icons.Outlined.GraphicEq,
-                                contentDescription = stringResource(R.string.music_equalizer),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            onClick = onOpenEqualizer,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Outlined.GraphicEq,
+                                    contentDescription = stringResource(R.string.music_equalizer),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
                         }
                     }
 
-                    Spacer(modifier = Modifier.weight(0.6f))
+                    Spacer(Modifier.weight(0.6f))
 
                     if (showLyrics && activeLyrics != null) {
                         val activeIndex = activeLyrics.activeLineIndex(currentPosMs)
@@ -488,10 +502,15 @@ fun AudioPlayerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(240.dp)
-                                .clip(RoundedCornerShape(20.dp))
+                                .height(260.dp)
+                                .clip(RoundedCornerShape(24.dp))
                                 .background(MaterialTheme.colorScheme.surfaceContainer)
-                                .padding(10.dp)
+                                .border(
+                                    1.dp,
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    RoundedCornerShape(24.dp)
+                                )
+                                .padding(12.dp)
                                 .testTag("music_lyrics_panel")
                         ) {
                             val heading = listOfNotNull(activeLyrics.title, activeLyrics.artist).joinToString(" — ")
@@ -500,7 +519,7 @@ fun AudioPlayerScreen(
                                     text = heading,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(bottom = 4.dp)
+                                    modifier = Modifier.padding(bottom = 6.dp)
                                 )
                             }
                             LazyColumn(modifier = Modifier.fillMaxWidth()) {
@@ -527,41 +546,59 @@ fun AudioPlayerScreen(
                             }
                         }
                     } else {
-                    Box(
-                        modifier = Modifier
-                            .size(220.dp)
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.MusicNote,
-                            contentDescription = stringResource(R.string.music_album_art),
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(88.dp)
-                        )
-                    }
+                        Surface(
+                            color = Color.Transparent,
+                            shape = RoundedCornerShape(28.dp),
+                            shadowElevation = 14.dp,
+                            modifier = Modifier.size(236.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                NoorThumbnail(
+                                    item = activeAudio,
+                                    modifier = Modifier.fillMaxSize(),
+                                    cornerRadius = 28.dp
+                                )
+                                if (activeAudio.isVideo) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.45f))
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.MusicNote,
+                                            contentDescription = stringResource(R.string.music_album_art),
+                                            tint = Color.White,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
 
-                    Spacer(modifier = Modifier.weight(0.7f))
+                    Spacer(Modifier.weight(0.7f))
 
                     Text(
                         text = activeAudio.title,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                         color = MaterialTheme.colorScheme.onSurface
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "${activeAudio.folderName} · ${activeAudio.resolution}",
+                        text = activeAudio.folderName,
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(Modifier.height(14.dp))
 
                     Slider(
                         value = currentPosMs.toFloat().coerceIn(0f, if (durationMs > 0) durationMs.toFloat() else 1000f),
@@ -575,11 +612,11 @@ fun AudioPlayerScreen(
                     )
                     Row(modifier = Modifier.fillMaxWidth()) {
                         Text(formatTime(currentPosMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.weight(1f))
+                        Spacer(Modifier.weight(1f))
                         Text(formatTime(durationMs), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -590,37 +627,55 @@ fun AudioPlayerScreen(
                             Icon(
                                 Icons.Filled.Shuffle,
                                 contentDescription = stringResource(R.string.music_shuffle),
-                                tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (shuffleEnabled) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(onClick = { playOffset(-1) }, modifier = Modifier.size(52.dp)) {
-                            Icon(
-                                Icons.Filled.SkipPrevious,
-                                contentDescription = stringResource(R.string.music_previous),
-                                modifier = Modifier.size(32.dp)
-                            )
-                        }
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(68.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primary)
-                                .clickable { onTogglePlayPause() }
+                        Surface(
+                            onClick = { playOffset(-1) },
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            modifier = Modifier.size(52.dp)
                         ) {
-                            Icon(
-                                if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = stringResource(R.string.music_play_pause),
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(36.dp)
-                            )
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.SkipPrevious,
+                                    contentDescription = stringResource(R.string.music_previous),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
                         }
-                        IconButton(onClick = { playOffset(1) }, modifier = Modifier.size(52.dp)) {
-                            Icon(
-                                Icons.Filled.SkipNext,
-                                contentDescription = stringResource(R.string.music_next),
-                                modifier = Modifier.size(32.dp)
-                            )
+                        Surface(
+                            onClick = onTogglePlayPause,
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            shadowElevation = 8.dp,
+                            modifier = Modifier.size(72.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = stringResource(R.string.music_play_pause),
+                                    modifier = Modifier.size(38.dp)
+                                )
+                            }
+                        }
+                        Surface(
+                            onClick = { playOffset(1) },
+                            shape = CircleShape,
+                            color = Color.Transparent,
+                            modifier = Modifier.size(52.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    Icons.Filled.SkipNext,
+                                    contentDescription = stringResource(R.string.music_next),
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
                         }
                         IconButton(onClick = { repeatMode = (repeatMode + 1) % 3 }) {
                             Icon(
@@ -632,12 +687,13 @@ fun AudioPlayerScreen(
                                         else -> R.string.music_repeat_off
                                     }
                                 ),
-                                tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = if (repeatMode > 0) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(Modifier.height(10.dp))
                 }
             }
         }

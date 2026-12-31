@@ -559,6 +559,7 @@ fun MXPlayerApp(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val wideLayout = maxWidth >= 840.dp
             Scaffold(
+                containerColor = MaterialTheme.colorScheme.background,
                 topBar = {
                     MXTopBar(
                         title = if (vaultOpen) stringResource(R.string.title_vault)
