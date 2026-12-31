@@ -445,5 +445,5 @@
     <string name="vault_biometric_enable">Fingerprint / biometric unlock</string>
     <string name="vault_biometric_unlock">Unlock with fingerprint</string>
     <string name="vault_biometric_title">Unlock Noor vault</string>
-    <string name="vault_biometric_subtitle">Confirm it's you to open the private vault</string>
+    <string name="vault_biometric_subtitle">Confirm it\'s you to open the private vault</string>
 </resources>
