@@ -33,11 +33,11 @@ class NoorApplication : Application(), ImageLoaderFactory {
         return ImageLoader.Builder(this)
             .components {
                 add(VideoFrameDecoder.Factory())
-                add(AudioArtworkFetcher.Factory(this))
+                add(AudioArtworkFetcher.Factory(this@NoorApplication))
             }
             .memoryCache {
-                MemoryCache.Builder(this)
-                    .maxSizeBytes(memoryCacheBytes)
+                MemoryCache.Builder(this@NoorApplication)
+                    .maxSizeBytes(memoryCacheBytes.toInt())
                     .build()
             }
             .diskCache {
