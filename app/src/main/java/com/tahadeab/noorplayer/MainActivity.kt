@@ -68,6 +68,7 @@ import com.tahadeab.noorplayer.ui.components.MXTopBar
 import com.tahadeab.noorplayer.ui.components.NetworkStreamDialog
 import com.tahadeab.noorplayer.ui.components.PlaybackSpeedSheet
 import com.tahadeab.noorplayer.ui.components.PrivateVaultDialog
+import com.tahadeab.noorplayer.ui.components.StudyNotesSheet
 import com.tahadeab.noorplayer.ui.components.TranscriptSheet
 import com.tahadeab.noorplayer.ui.components.UpdateAvailableDialog
 import com.tahadeab.noorplayer.ui.components.VideoInfoDialog
@@ -88,6 +89,7 @@ import com.tahadeab.noorplayer.ui.theme.NoorTheme
 import com.tahadeab.noorplayer.ui.viewmodel.DeleteOutcome
 import com.tahadeab.noorplayer.ui.viewmodel.MXPlayerViewModel
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
+import com.tahadeab.noorplayer.study.StudyNotesExporter
 import com.tahadeab.noorplayer.util.AppLocale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -285,6 +287,7 @@ fun MXPlayerApp(
     val favoriteVideos by viewModel.favoriteVideos.collectAsState()
     val homeSections by viewModel.homeSections.collectAsState()
     val playlists by viewModel.playlists.collectAsState()
+    val studyNotes by viewModel.studyNotes.collectAsState()
 
     var currentTab by remember { mutableStateOf(MXNavTab.HOME) }
     var librarySection by remember { mutableStateOf(LibrarySection.FOLDERS) }
@@ -378,8 +381,11 @@ fun MXPlayerApp(
     // DLNA / UPnP casting sheet.
     var showCastSheet by remember { mutableStateOf(false) }
     var showTranscript by remember { mutableStateOf(false) }
+    var showStudyNotes by remember { mutableStateOf(false) }
     val exportScope = rememberCoroutineScope()
     val transcriptSavedTemplate = stringResource(R.string.transcript_exported)
+    val studyExportTemplate = stringResource(R.string.study_exported)
+    val studyExportFailed = stringResource(R.string.study_export_failed)
     val transcriptFailedText = stringResource(R.string.transcript_export_failed)
     val backupExportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) {
@@ -415,6 +421,28 @@ fun MXPlayerApp(
                     Toast.LENGTH_LONG
                 ).show()
             }
+        }
+    }
+    fun exportStudyNotes() {
+        val media = activeMediaItem ?: return
+        val notesForMedia = studyNotes.filter { it.mediaId == media.id }
+        if (notesForMedia.isEmpty()) return
+        val baseName = media.title.replace(Regex("[\\/:*?\"<>|]"), "_").take(80).ifBlank { "study_notes" }
+        exportScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val dir = java.io.File(context.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS), "NoorStudyNotes")
+                    if (!dir.exists()) dir.mkdirs()
+                    val file = java.io.File(dir, "$baseName.md")
+                    file.writeText(StudyNotesExporter.toMarkdown(media.title, notesForMedia), Charsets.UTF_8)
+                    file.absolutePath
+                }
+            }
+            Toast.makeText(
+                context,
+                result.getOrNull()?.let { studyExportTemplate.format(it) } ?: studyExportFailed,
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
     fun exportTranscript(format: String) {
@@ -502,6 +530,7 @@ fun MXPlayerApp(
             inPipMode = inPipMode,
             diagnostics = decoderDiagnostics,
             onOpenTranscript = { showTranscript = true },
+            onOpenStudyNotes = { showStudyNotes = true },
             onTogglePlayPause = { viewModel.togglePlayPause() },
             onSeek = { viewModel.seekTo(it) },
             onSeekByOffset = { viewModel.seekByOffset(it) },
@@ -947,6 +976,25 @@ fun MXPlayerApp(
 
     if (showCastSheet) {
         CastSheet(onDismiss = { showCastSheet = false })
+    }
+
+    if (showStudyNotes) {
+        val media = activeMediaItem
+        StudyNotesSheet(
+            mediaTitle = media?.title.orEmpty(),
+            currentPositionMs = positionMs,
+            notes = studyNotes.filter { it.mediaId == media?.id },
+            onSeek = { target ->
+                viewModel.seekTo(target)
+                showStudyNotes = false
+            },
+            onAddNote = { pos, text ->
+                media?.let { viewModel.addStudyNote(it.id, it.title, pos, text) }
+            },
+            onDeleteNote = { id -> viewModel.deleteStudyNote(id) },
+            onExportMarkdown = { exportStudyNotes() },
+            onDismiss = { showStudyNotes = false }
+        )
     }
 
     if (showTranscript) {

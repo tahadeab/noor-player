@@ -304,6 +304,19 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
     val playlists: StateFlow<List<com.tahadeab.noorplayer.data.db.PlaylistEntity>> = repository.playlists
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val studyNotes: StateFlow<List<com.tahadeab.noorplayer.data.db.StudyNoteEntity>> = repository.studyNotes
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun addStudyNote(mediaId: String, mediaTitle: String, positionMs: Long, note: String) {
+        viewModelScope.launch { repository.addStudyNote(mediaId, mediaTitle, positionMs, note) }
+    }
+
+    fun deleteStudyNote(id: Long) {
+        viewModelScope.launch { repository.deleteStudyNote(id) }
+    }
+
+    suspend fun getStudyNotesOnce(): List<com.tahadeab.noorplayer.data.db.StudyNoteEntity> =
+        repository.getStudyNotesOnce()
 
     fun createPlaylist(name: String) {
         viewModelScope.launch { repository.createPlaylist(name) }

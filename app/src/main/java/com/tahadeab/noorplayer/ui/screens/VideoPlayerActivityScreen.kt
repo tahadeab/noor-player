@@ -101,6 +101,7 @@ fun VideoPlayerActivityScreen(
     inPipMode: Boolean = false,
     diagnostics: DecoderDiagnosticsState? = null,
     onOpenTranscript: (() -> Unit)? = null,
+    onOpenStudyNotes: (() -> Unit)? = null,
     onTogglePlayPause: () -> Unit,
     onSeek: (Long) -> Unit,
     onSeekByOffset: (Long) -> Unit,
@@ -513,6 +514,7 @@ fun VideoPlayerActivityScreen(
                 previewLoader = { pos -> previewCache.frameAt(pos) },
                 diagnostics = diagnostics,
                 onOpenTranscript = onOpenTranscript,
+                onOpenStudyNotes = onOpenStudyNotes,
             onTogglePlayPause = {
                 markInteraction()
                 onTogglePlayPause()

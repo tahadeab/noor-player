@@ -113,6 +113,7 @@ fun VideoPlayerOverlay(
     previewLoader: suspend (Long) -> Bitmap? = { null },
     diagnostics: DecoderDiagnosticsState? = null,
     onOpenTranscript: (() -> Unit)? = null,
+    onOpenStudyNotes: (() -> Unit)? = null,
     formatTime: (Long) -> String
 ) {
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -314,6 +315,17 @@ fun VideoPlayerOverlay(
                             },
                             modifier = Modifier.testTag("audio_track_button")
                         )
+                        if (onOpenStudyNotes != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_study_notes), color = Color.White) },
+                                leadingIcon = { Icon(Icons.Default.Info, contentDescription = null, tint = Color.White) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onOpenStudyNotes()
+                                },
+                                modifier = Modifier.testTag("player_study_notes_button")
+                            )
+                        }
                         if (onOpenTranscript != null) {
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.player_transcript), color = Color.White) },

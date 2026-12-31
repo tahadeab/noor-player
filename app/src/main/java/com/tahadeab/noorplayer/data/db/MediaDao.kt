@@ -128,4 +128,16 @@ interface MediaDao {
 
     @Query("SELECT * FROM playlist_items WHERE playlistId = :playlistId ORDER BY id ASC")
     suspend fun getPlaylistItemsOnce(playlistId: Long): List<PlaylistItemEntity>
+
+    @Query("SELECT * FROM study_notes ORDER BY createdAt DESC")
+    fun getAllStudyNotes(): Flow<List<StudyNoteEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertStudyNote(note: StudyNoteEntity): Long
+
+    @Query("DELETE FROM study_notes WHERE id = :id")
+    suspend fun deleteStudyNote(id: Long)
+
+    @Query("SELECT * FROM study_notes ORDER BY positionMs ASC")
+    suspend fun getAllStudyNotesOnce(): List<StudyNoteEntity>
 }

@@ -446,4 +446,15 @@
     <string name="vault_biometric_unlock">Unlock with fingerprint</string>
     <string name="vault_biometric_title">Unlock Noor vault</string>
     <string name="vault_biometric_subtitle">Confirm it\'s you to open the private vault</string>
+    <string name="player_study_notes">Study notes</string>
+    <string name="study_notes_title">Study notes</string>
+    <string name="study_note_hint">Write a note at this moment</string>
+    <string name="study_note_add">Save note</string>
+    <string name="study_note_at_time">at %1$s</string>
+    <string name="study_notes_empty">No notes yet. Play to a moment and save your first note.</string>
+    <string name="study_note_bookmark">Bookmark</string>
+    <string name="study_note_delete">Delete note</string>
+    <string name="study_notes_export">Export notes as Markdown</string>
+    <string name="study_exported">Saved to %1$s</string>
+    <string name="study_export_failed">Could not save study notes</string>
 </resources>

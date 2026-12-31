@@ -13,6 +13,7 @@ import com.tahadeab.noorplayer.data.db.MediaDao
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.db.PlaylistEntity
 import com.tahadeab.noorplayer.data.db.PlaylistItemEntity
+import com.tahadeab.noorplayer.data.db.StudyNoteEntity
 import com.tahadeab.noorplayer.data.local.MediaStoreScanner
 import com.tahadeab.noorplayer.data.local.StreamPlaylistParser
 import kotlinx.coroutines.flow.Flow
@@ -168,6 +169,26 @@ class MediaRepository(private val context: Context) {
         dao.insertMediaItem(newItem)
         return newItem
     }
+
+    val studyNotes: Flow<List<StudyNoteEntity>> = dao.getAllStudyNotes()
+
+    suspend fun addStudyNote(mediaId: String, mediaTitle: String, positionMs: Long, note: String): Long {
+        val clean = note.trim().take(2000)
+        return dao.insertStudyNote(
+            StudyNoteEntity(
+                mediaId = mediaId,
+                mediaTitle = mediaTitle.take(200),
+                positionMs = positionMs.coerceAtLeast(0L),
+                note = clean
+            )
+        )
+    }
+
+    suspend fun deleteStudyNote(id: Long) {
+        dao.deleteStudyNote(id)
+    }
+
+    suspend fun getStudyNotesOnce(): List<StudyNoteEntity> = dao.getAllStudyNotesOnce()
 
     suspend fun updateSettings(settings: AppSettingsEntity) {
         dao.insertOrUpdateSettings(settings)

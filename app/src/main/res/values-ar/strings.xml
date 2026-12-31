@@ -466,4 +466,15 @@
     <string name="vault_biometric_unlock">فتح بالبصمة</string>
     <string name="vault_biometric_title">فتح خزنة نور</string>
     <string name="vault_biometric_subtitle">أكّد هويتك لفتح الخزنة الخاصة</string>
+    <string name="player_study_notes">ملاحظات الدراسة</string>
+    <string name="study_notes_title">ملاحظات الدراسة</string>
+    <string name="study_note_hint">اكتب ملاحظة عند هذه اللحظة</string>
+    <string name="study_note_add">حفظ الملاحظة</string>
+    <string name="study_note_at_time">عند %1$s</string>
+    <string name="study_notes_empty">لا ملاحظات بعد. شغّل المقطع عند لحظة مهمة واحفظ أول ملاحظة.</string>
+    <string name="study_note_bookmark">علامة مرجعية</string>
+    <string name="study_note_delete">حذف الملاحظة</string>
+    <string name="study_notes_export">تصدير الملاحظات بصيغة Markdown</string>
+    <string name="study_exported">تم الحفظ في %1$s</string>
+    <string name="study_export_failed">تعذّر حفظ ملاحظات الدراسة</string>
 </resources>
