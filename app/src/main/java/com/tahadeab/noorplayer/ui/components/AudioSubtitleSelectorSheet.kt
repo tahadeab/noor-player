@@ -321,7 +321,7 @@ fun AudioSubtitleSelectorSheet(
                         }
                     }
 
-                    items(availableSubtitles) { track ->
+                    items(availableSubtitles, key = { it.id }, contentType = { "subtitle" }) { track ->
                         val isSelected = selectedSubtitle?.id == track.id
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -411,7 +411,7 @@ fun AudioSubtitleSelectorSheet(
                         )
                     } else {
                         LazyColumn(modifier = Modifier.height(240.dp)) {
-                            items(availableAudioTracks) { audio ->
+                            items(availableAudioTracks, key = { it.id }, contentType = { "audio_track" }) { audio ->
                                 val isSelected = selectedAudioTrack?.id == audio.id
                                 Card(
                                     colors = CardDefaults.cardColors(

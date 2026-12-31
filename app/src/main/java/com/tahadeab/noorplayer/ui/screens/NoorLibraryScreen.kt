@@ -92,7 +92,7 @@ fun NoorLibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth()
         ) {
-            items(LibrarySection.entries) { entry ->
+            items(LibrarySection.entries, key = { it.name }, contentType = { "section_chip" }) { entry ->
                 NoorChip(
                     label = stringResource(entry.labelRes),
                     selected = entry == section,
@@ -147,7 +147,7 @@ fun NoorLibraryScreen(
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            items(favorites, key = { it.id }) { item ->
+                            items(favorites, key = { it.id }, contentType = { "favorite" }) { item ->
                                 Surface(
                                     color = MaterialTheme.colorScheme.surfaceContainer,
                                     shape = RoundedCornerShape(18.dp),

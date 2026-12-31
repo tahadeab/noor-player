@@ -217,7 +217,7 @@ fun AudioPlayerScreen(
                     .weight(1f)
                     .testTag("audio_files_list")
             ) {
-                items(audioFiles, key = { it.id }) { audio ->
+                items(audioFiles, key = { it.id }, contentType = { "audio" }) { audio ->
                     val isCurrent = activeAudio?.id == audio.id
                     Surface(
                         color = if (isCurrent) MaterialTheme.colorScheme.primaryContainer
@@ -523,7 +523,11 @@ fun AudioPlayerScreen(
                                 )
                             }
                             LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                                items(activeLyrics.lines.size) { index ->
+                                items(
+                                    count = activeLyrics.lines.size,
+                                    key = { index -> index },
+                                    contentType = { "lyric_line" }
+                                ) { index ->
                                     val line = activeLyrics.lines[index]
                                     val isActive = index == activeIndex
                                     Text(

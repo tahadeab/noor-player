@@ -202,7 +202,7 @@ fun AllVideosScreen(
                 .fillMaxSize()
                 .testTag("all_videos_list")
         ) {
-            items(shown, key = { it.id }) { video ->
+            items(shown, key = { it.id }, contentType = { "video" }) { video ->
                 VideoRow(
                     video = video,
                     formatTime = formatTime,

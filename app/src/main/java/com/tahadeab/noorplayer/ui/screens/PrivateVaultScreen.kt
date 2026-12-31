@@ -241,7 +241,7 @@ fun PrivateVaultScreen(
             }
         }
 
-        items(encryptedItems, key = { "enc_${it.id}" }) { entry ->
+        items(encryptedItems, key = { "enc_${it.id}" }, contentType = { "vault_entry" }) { entry ->
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = RoundedCornerShape(18.dp),
@@ -321,7 +321,7 @@ fun PrivateVaultScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            items(legacyItems, key = { "legacy_${it.id}" }) { item ->
+            items(legacyItems, key = { "legacy_${it.id}" }, contentType = { "legacy_vault_item" }) { item ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(18.dp),

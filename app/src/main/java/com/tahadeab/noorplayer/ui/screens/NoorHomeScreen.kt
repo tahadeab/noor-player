@@ -142,7 +142,7 @@ fun NoorHomeScreen(
                 item {
                     Spacer(Modifier.height(10.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        items(continueWatching.drop(1), key = { it.id }) { item ->
+                        items(continueWatching.drop(1), key = { it.id }, contentType = { "video" }) { item ->
                             PosterMediaCard(
                                 item = item,
                                 subtitle = stringResource(
@@ -168,7 +168,7 @@ fun NoorHomeScreen(
             }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(recentlyAdded, key = { it.id }) { item ->
+                    items(recentlyAdded, key = { it.id }, contentType = { "video" }) { item ->
                         PosterMediaCard(
                             item = item,
                             subtitle = listOf(item.resolution, formatSize(item.fileSize))
@@ -189,7 +189,7 @@ fun NoorHomeScreen(
             item {
                 NoorSectionHeader(title = stringResource(R.string.home_continue_listening))
             }
-            items(continueListening, key = { "audio_${it.id}" }) { item ->
+            items(continueListening, key = { "audio_${it.id}" }, contentType = { "audio" }) { item ->
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier

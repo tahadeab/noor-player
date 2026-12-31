@@ -127,7 +127,7 @@ fun StudyNotesSheet(
                         .height(280.dp)
                         .testTag("study_notes_list")
                 ) {
-                    items(sorted, key = { it.id }) { note ->
+                    items(sorted, key = { it.id }, contentType = { "note" }) { note ->
                         Row(
                             verticalAlignment = Alignment.Top,
                             modifier = Modifier

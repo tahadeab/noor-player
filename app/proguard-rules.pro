@@ -1,21 +1,61 @@
-# Add project specific ProGuard rules here.
-# You can control the set of applied configuration files using the
-# proguardFiles setting in build.gradle.
-#
-# For more details, see
-#   http://developer.android.com/guide/developing/tools/proguard.html
+# Noor Player R8 rules
 
-# If your project uses WebView with JS, uncomment the following
-# and specify the fully qualified class name to the JavaScript interface
-# class:
-#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
-#   public *;
-#}
+# Keep line numbers for readable crash reports.
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# --- Room ---
+-keep class * extends androidx.room.RoomDatabase { *; }
+-keep @androidx.room.Entity class * { *; }
+-keep @androidx.room.Dao interface * { *; }
+-keep class com.tahadeab.noorplayer.data.db.** { *; }
+-dontwarn androidx.room.paging.**
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# --- Media3 / ExoPlayer / PlaybackService / MediaSession ---
+-keep class androidx.media3.** { *; }
+-keep interface androidx.media3.** { *; }
+-dontwarn androidx.media3.**
+-keep class com.tahadeab.noorplayer.playback.** { *; }
+-keep class * extends androidx.media3.session.MediaSessionService { *; }
+-keep class * extends androidx.media3.session.MediaLibraryService { *; }
+
+# --- AndroidX Biometric ---
+-keep class androidx.biometric.** { *; }
+-keep class * extends androidx.biometric.BiometricPrompt { *; }
+
+# --- Backup JSON models & BackupCodec ---
+-keep class com.tahadeab.noorplayer.data.backup.** { *; }
+-keepclassmembers class com.tahadeab.noorplayer.data.backup.** {
+    <fields>;
+    <init>(...);
+}
+
+# --- Vault content provider & security helpers ---
+-keep class com.tahadeab.noorplayer.security.VaultContentProvider { *; }
+-keep class com.tahadeab.noorplayer.security.** { *; }
+
+# --- Kotlin coroutines ---
+-keepnames class kotlinx.coroutines.** { *; }
+-dontwarn kotlinx.coroutines.**
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}
+
+# --- BuildConfig & app entry points ---
+-keep class com.tahadeab.noorplayer.BuildConfig { *; }
+-keep class com.tahadeab.noorplayer.NoorApplication { *; }
+-keep class com.tahadeab.noorplayer.MainActivity { *; }
+
+# --- Kotlin metadata (needed by reflection/serialization) ---
+-keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod
+
+# --- Coil (image loading; reflection-free but keep the custom fetcher & decoders) ---
+-keep class com.tahadeab.noorplayer.ui.components.AudioArtworkFetcher { *; }
+-keep class coil.** { *; }
+-dontwarn coil.**
+
+# --- OkHttp (used by UpdateManager / DLNA) ---
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-dontwarn javax.annotation.**
+-keep class okhttp3.** { *; }

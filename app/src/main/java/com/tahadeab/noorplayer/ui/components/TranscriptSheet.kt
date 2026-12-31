@@ -95,7 +95,7 @@ fun TranscriptSheet(
                         .weight(1f, fill = false)
                         .height(360.dp)
                 ) {
-                    itemsIndexed(lines) { _, line ->
+                    itemsIndexed(lines, contentType = { _, _ -> "transcript_line" }) { _, line ->
                         Row(
                             verticalAlignment = Alignment.Top,
                             modifier = Modifier

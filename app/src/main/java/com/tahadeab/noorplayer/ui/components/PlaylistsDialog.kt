@@ -100,7 +100,7 @@ fun PlaylistsDialog(
                                 .fillMaxWidth()
                                 .heightIn(max = 240.dp)
                         ) {
-                            items(playlists, key = { it.playlistId }) { playlist ->
+                            items(playlists, key = { it.playlistId }, contentType = { "playlist" }) { playlist ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
@@ -190,7 +190,7 @@ fun PlaylistsDialog(
                                 .fillMaxWidth()
                                 .heightIn(max = 280.dp)
                         ) {
-                            items(songs, key = { it.id }) { song ->
+                            items(songs, key = { it.id }, contentType = { "song" }) { song ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier

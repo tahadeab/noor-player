@@ -170,7 +170,7 @@ fun OnlineStreamsScreen(
                 }
             }
         } else {
-            items(streams, key = { it.id }) { stream ->
+            items(streams, key = { it.id }, contentType = { "stream" }) { stream ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(18.dp),

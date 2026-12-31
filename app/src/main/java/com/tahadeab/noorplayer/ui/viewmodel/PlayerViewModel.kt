@@ -1,14 +1,8 @@
 package com.tahadeab.noorplayer.ui.viewmodel
 
-import android.Manifest
 import android.app.Application
 import android.content.ComponentName
-import android.content.IntentSender
-import android.content.pm.PackageManager
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -22,13 +16,16 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.MoreExecutors
+import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.AppSettingsEntity
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.data.db.StudyNoteEntity
 import com.tahadeab.noorplayer.data.db.VaultEntryEntity
 import com.tahadeab.noorplayer.data.model.AspectRatioType
 import com.tahadeab.noorplayer.data.model.AudioTrackInfo
 import com.tahadeab.noorplayer.data.model.DecoderType
-import com.tahadeab.noorplayer.data.model.MXThemeMode
 import com.tahadeab.noorplayer.data.model.SrtLine
 import com.tahadeab.noorplayer.data.model.SubtitleTrack
 import com.tahadeab.noorplayer.data.repository.MediaRepository
@@ -36,40 +33,29 @@ import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
 import com.tahadeab.noorplayer.playback.PlaybackDiagnostics
 import com.tahadeab.noorplayer.playback.PlaybackService
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
-import com.tahadeab.noorplayer.security.MediaDeleter
-import com.tahadeab.noorplayer.security.PinCheck
 import com.tahadeab.noorplayer.security.VaultRepository
-import com.google.common.util.concurrent.ListenableFuture
-import com.google.common.util.concurrent.MoreExecutors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
-sealed interface DeleteOutcome {
-    data class NeedsSystemConfirmation(
-        val item: MediaItemEntity,
-        val sender: IntentSender,
-        val vaultEntryId: String? = null
-    ) : DeleteOutcome
-    data class Done(val item: MediaItemEntity, val vaultEntryId: String? = null) : DeleteOutcome
-    data class Failed(val message: String) : DeleteOutcome
-    data object Cancelled : DeleteOutcome
-}
-
-class MXPlayerViewModel(application: Application) : AndroidViewModel(application) {
-    private val repository = MediaRepository(application)
-    private val vaultRepository = VaultRepository(application)
+/**
+ * Owns the MediaController connection, playback state, tracks, subtitles (embedded/external/dual),
+ * equalizer, volume boost, speed, decoder mode, study notes and the in-player sheets.
+ */
+class PlayerViewModel(
+    application: Application,
+    private val repository: MediaRepository,
+    private val vaultRepository: VaultRepository,
+    private val vaultSession: VaultSession
+) : AndroidViewModel(application) {
 
     private data class PendingPlay(val item: MediaItemEntity, val startPosMs: Long)
     private data class TrackRef(val group: Tracks.Group, val trackIndex: Int)
@@ -117,7 +103,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
         override fun onPlayerError(error: PlaybackException) {
             _playbackError.value = error.localizedMessage
-                ?: getApplication<Application>().getString(com.tahadeab.noorplayer.R.string.player_playback_error_default)
+                ?: getApplication<Application>().getString(R.string.player_playback_error_default)
             _isBuffering.value = false
         }
     }
@@ -287,24 +273,8 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    val allVideos: StateFlow<List<MediaItemEntity>> = repository.allVideos
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val allAudio: StateFlow<List<MediaItemEntity>> = repository.allAudio
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    // Legacy hidden items (pre-v1.5 flag) - kept visible in the vault only as a migration list.
-    val vaultMedia: StateFlow<List<MediaItemEntity>> = repository.vaultMedia
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val networkStreams: StateFlow<List<MediaItemEntity>> = repository.networkStreams
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val appSettings: StateFlow<AppSettingsEntity?> = repository.appSettings
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
-    val playlists: StateFlow<List<com.tahadeab.noorplayer.data.db.PlaylistEntity>> = repository.playlists
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val studyNotes: StateFlow<List<com.tahadeab.noorplayer.data.db.StudyNoteEntity>> = repository.studyNotes
+    // --- Study notes ---
+    val studyNotes: StateFlow<List<StudyNoteEntity>> = repository.studyNotes
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun addStudyNote(mediaId: String, mediaTitle: String, positionMs: Long, note: String) {
@@ -315,84 +285,9 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { repository.deleteStudyNote(id) }
     }
 
-    suspend fun getStudyNotesOnce(): List<com.tahadeab.noorplayer.data.db.StudyNoteEntity> =
-        repository.getStudyNotesOnce()
+    suspend fun getStudyNotesOnce(): List<StudyNoteEntity> = repository.getStudyNotesOnce()
 
-    fun createPlaylist(name: String) {
-        viewModelScope.launch { repository.createPlaylist(name) }
-    }
-
-    fun deletePlaylist(playlistId: Long) {
-        viewModelScope.launch { repository.deletePlaylist(playlistId) }
-    }
-
-    fun addToPlaylist(playlistId: Long, mediaId: String) {
-        viewModelScope.launch { repository.addToPlaylist(playlistId, mediaId) }
-    }
-
-    fun removeFromPlaylist(playlistId: Long, mediaId: String) {
-        viewModelScope.launch { repository.removeFromPlaylist(playlistId, mediaId) }
-    }
-
-    fun loadPlaylistSongs(playlistId: Long, onLoaded: (List<MediaItemEntity>) -> Unit) {
-        viewModelScope.launch {
-            onLoaded(repository.getPlaylistMediaOnce(playlistId))
-        }
-    }
-
-    val hasVaultPin: StateFlow<Boolean> = repository.appSettings
-        .map { vaultRepository.isPinConfigured(it) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
-
-    val vaultEntries: StateFlow<List<VaultEntryEntity>> = vaultRepository.entries
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val vaultPlayable: StateFlow<List<MediaItemEntity>> = vaultRepository.entries
-        .map { list -> list.map { it.toPlayable(getApplication()) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    private val _isScanning = MutableStateFlow(false)
-    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
-
-    private val _hasVideoPermission = MutableStateFlow(false)
-    val hasVideoPermission: StateFlow<Boolean> = _hasVideoPermission.asStateFlow()
-
-    private val _hasAudioPermission = MutableStateFlow(false)
-    val hasAudioPermission: StateFlow<Boolean> = _hasAudioPermission.asStateFlow()
-
-    // Search and Filter State
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery = _searchQuery.asStateFlow()
-
-    private val _selectedFolderName = MutableStateFlow<String?>(null)
-    val selectedFolderName = _selectedFolderName.asStateFlow()
-
-    private val _sortOption = MutableStateFlow("date")
-    val sortOption: StateFlow<String> = _sortOption.asStateFlow()
-
-    val filteredVideos: StateFlow<List<MediaItemEntity>> = combine(
-        allVideos,
-        searchQuery,
-        selectedFolderName,
-        sortOption
-    ) { videos, query, folder, sort ->
-        val filtered = videos.filter { video ->
-            val matchesFolder = folder == null || video.folderName == folder
-            val matchesQuery = query.isBlank() || video.title.contains(query, ignoreCase = true)
-            matchesFolder && matchesQuery
-        }
-        when (sort) {
-            "name" -> filtered.sortedBy { it.title.lowercase(Locale.ROOT) }
-            "size" -> filtered.sortedByDescending { it.fileSize }
-            "duration" -> filtered.sortedByDescending { it.durationMs }
-            else -> filtered.sortedByDescending { it.dateAdded }
-        }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val favoriteVideos: StateFlow<List<MediaItemEntity>> = repository.favorites
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    // Active Playback State
+    // --- Active playback state ---
     private val _currentMediaItem = MutableStateFlow<MediaItemEntity?>(null)
     val currentMediaItem: StateFlow<MediaItemEntity?> = _currentMediaItem.asStateFlow()
 
@@ -448,7 +343,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     private val _selectedAudioTrack = MutableStateFlow<AudioTrackInfo?>(null)
     val selectedAudioTrack: StateFlow<AudioTrackInfo?> = _selectedAudioTrack.asStateFlow()
 
-    // Equalizer & Vault
+    // Equalizer
     private val _equalizerPreset = MutableStateFlow("Flat")
     val equalizerPreset: StateFlow<String> = _equalizerPreset.asStateFlow()
 
@@ -457,16 +352,6 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
 
     private val _equalizerGainsDb = MutableStateFlow(FloatArray(5))
     val equalizerGainsDb: StateFlow<FloatArray> = _equalizerGainsDb.asStateFlow()
-
-    private val _isVaultUnlocked = MutableStateFlow(false)
-    val isVaultUnlocked: StateFlow<Boolean> = _isVaultUnlocked.asStateFlow()
-
-    private val _vaultMessage = MutableStateFlow<String?>(null)
-    val vaultMessage: StateFlow<String?> = _vaultMessage.asStateFlow()
-
-    private val _pendingVaultOriginalDelete = MutableStateFlow<MediaItemEntity?>(null)
-    val pendingVaultOriginalDelete: StateFlow<MediaItemEntity?> = _pendingVaultOriginalDelete.asStateFlow()
-    private var pendingVaultEntryId: String? = null
 
     // Modals & Dialogs UI State
     private val _showInfoModal = MutableStateFlow<MediaItemEntity?>(null)
@@ -484,27 +369,19 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     private val _showAudioSubSheet = MutableStateFlow(false)
     val showAudioSubSheet: StateFlow<Boolean> = _showAudioSubSheet.asStateFlow()
 
-    private val _showVaultPinDialog = MutableStateFlow(false)
-    val showVaultPinDialog: StateFlow<Boolean> = _showVaultPinDialog.asStateFlow()
-
-    // Theme Mode
-    private val _themeMode = MutableStateFlow(MXThemeMode.DARK)
-    val themeMode: StateFlow<MXThemeMode> = _themeMode.asStateFlow()
-
-    fun updateSearchQuery(query: String) {
-        _searchQuery.value = query
-    }
-
-    fun selectFolder(folderName: String?) {
-        _selectedFolderName.value = folderName
-    }
-
-    fun setSortOption(option: String) {
-        _sortOption.value = option
-    }
+    fun openVideoInfo(item: MediaItemEntity) { _showInfoModal.value = item }
+    fun closeVideoInfo() { _showInfoModal.value = null }
+    fun openNetworkStreamDialog() { _showNetworkStreamDialog.value = true }
+    fun closeNetworkStreamDialog() { _showNetworkStreamDialog.value = false }
+    fun openEqualizerSheet() { _showEqualizerSheet.value = true }
+    fun closeEqualizerSheet() { _showEqualizerSheet.value = false }
+    fun openPlaybackSpeedSheet() { _showPlaybackSpeedSheet.value = true }
+    fun closePlaybackSpeedSheet() { _showPlaybackSpeedSheet.value = false }
+    fun openAudioSubSheet() { _showAudioSubSheet.value = true }
+    fun closeAudioSubSheet() { _showAudioSubSheet.value = false }
 
     fun playMedia(item: MediaItemEntity) {
-        if (item.id.startsWith("vault_") && !_isVaultUnlocked.value) return
+        if (item.id.startsWith("vault_") && !vaultSession.isUnlocked.value) return
         _currentMediaItem.value = item
         val startPos = if (item.durationMs > 0 && item.lastPositionMs >= item.durationMs - 3000L) 0L else item.lastPositionMs
         _playbackPositionMs.value = startPos
@@ -528,6 +405,21 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
             startPlaybackOnController(c, item, startPos)
         } else {
             pendingPlay = PendingPlay(item, startPos)
+        }
+    }
+
+    fun playVaultEntry(entry: VaultEntryEntity) {
+        playMedia(entry.toPlayable(getApplication()))
+    }
+
+    fun playNetworkStream(url: String, title: String = "") {
+        viewModelScope.launch {
+            val newItem = repository.addNewMediaStream(
+                title = title.ifBlank { getApplication<Application>().getString(R.string.network_stream) },
+                streamUrl = url
+            )
+            playMedia(newItem)
+            _showNetworkStreamDialog.value = false
         }
     }
 
@@ -568,6 +460,11 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         _playbackError.value = null
         _playbackPositionMs.value = 0L
         _embeddedCueText.value = ""
+    }
+
+    /** Closes playback only if the given media id is the currently active item. */
+    fun closeIfActive(mediaId: String) {
+        if (_currentMediaItem.value?.id == mediaId) closePlayer()
     }
 
     fun seekTo(positionMs: Long) {
@@ -685,10 +582,7 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
     fun loadLocalSrtFile(fileName: String, srtContent: String) {
         viewModelScope.launch {
             val lines = withContext(Dispatchers.Default) { SubtitleParser.parse(srtContent, fileName) }
-            if (lines.isEmpty()) {
-                _vaultMessage.value = "Subtitle file has no valid cues"
-                return@launch
-            }
+            if (lines.isEmpty()) return@launch
             attachExternalSubtitle(fileName, lines)
         }
     }
@@ -746,313 +640,12 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         updateSettings { it.copy(equalizerPreset = preset) }
     }
 
-    fun toggleFavorite(item: MediaItemEntity) {
-        viewModelScope.launch { repository.toggleFavorite(item.id, !item.isFavorite) }
-    }
-
-    // --- Encrypted vault ---
-
-    /** Saves an encrypted copy of the media file; the original is untouched until the user confirms. */
-    fun moveToVault(item: MediaItemEntity) {
-        viewModelScope.launch {
-            val uri = runCatching { Uri.parse(item.uri) }.getOrNull()
-            if (uri == null) {
-                _vaultMessage.value = "Cannot read this item"
-                return@launch
-            }
-            _vaultMessage.value = null
-            val result = vaultRepository.importFromUri(
-                sourceUri = uri,
-                title = item.title,
-                mimeType = item.mimeType,
-                durationMs = item.durationMs,
-                isVideo = item.isVideo,
-                displayName = item.title
-            )
-            result.onSuccess { entry ->
-                pendingVaultEntryId = entry.id
-                _pendingVaultOriginalDelete.value = item
-            }.onFailure {
-                _vaultMessage.value = "Vault import failed: ${it.message ?: "unknown error"}"
-            }
-        }
-    }
-
-    fun migrateLegacyHidden(item: MediaItemEntity) {
-        viewModelScope.launch {
-            val result = vaultRepository.importLegacyHidden(item)
-            result.onSuccess { entry ->
-                pendingVaultEntryId = entry.id
-                _pendingVaultOriginalDelete.value = item
-            }.onFailure {
-                _vaultMessage.value = "Vault migration failed: ${it.message ?: "unknown error"}"
-            }
-        }
-    }
-
-    fun dismissVaultOriginalDelete() {
-        val item = _pendingVaultOriginalDelete.value
-        _pendingVaultOriginalDelete.value = null
-        pendingVaultEntryId = null
-        // If a legacy hidden item was migrated and the user keeps the original, it becomes visible again.
-        if (item != null && item.isHiddenInVault) {
-            viewModelScope.launch { repository.toggleVaultHidden(item.id, false) }
-        }
-    }
-
-    fun playVaultEntry(entry: VaultEntryEntity) {
-        playMedia(entry.toPlayable(getApplication()))
-    }
-
-    fun confirmDeleteVaultOriginal(): DeleteOutcome? {
-        val item = _pendingVaultOriginalDelete.value ?: return null
-        val entryId = pendingVaultEntryId
-        _pendingVaultOriginalDelete.value = null
-        return prepareDelete(item, entryId)
-    }
-
-    /** Restores a vault entry as a decrypted copy in the app's external Movies/Music folder. */
-    fun exportVaultEntry(entry: VaultEntryEntity) {
-        viewModelScope.launch {
-            val base = getApplication<Application>().getExternalFilesDir(if (entry.isVideo) "Movies" else "Music")
-            if (base == null) {
-                _vaultMessage.value = "External storage unavailable"
-                return@launch
-            }
-            val dir = java.io.File(base, "NoorExports").apply { mkdirs() }
-            val outFile = java.io.File(dir, entry.fileName.ifBlank { entry.title })
-            val ok = outFile.outputStream().use { out -> vaultRepository.exportTo(entry, out) }
-            if (ok) {
-                _vaultMessage.value = "Exported to ${outFile.absolutePath}"
-            } else {
-                outFile.delete()
-                _vaultMessage.value = "Export failed"
-            }
-        }
-    }
-
-    fun deleteVaultEntry(entry: VaultEntryEntity, deleteEncryptedFile: Boolean = true) {
-        viewModelScope.launch {
-            vaultRepository.deleteEntry(entry.id, deleteEncryptedFile)
-            if (_currentMediaItem.value?.id == "vault_${entry.id}") closePlayer()
-        }
-    }
-
-    fun clearVaultMessage() { _vaultMessage.value = null }
-
-    /** Returns a PinCheck synchronously; on success the vault session is unlocked. */
-    fun attemptUnlockVault(pin: String): PinCheck {
-        val settings = latestSettings ?: appSettings.value
-        val check = vaultRepository.verifyPin(settings, pin)
-        if (check is PinCheck.Ok) {
-            _isVaultUnlocked.value = true
-            _showVaultPinDialog.value = false
-        }
-        return check
-    }
-
-    fun createVaultPin(pin: String, onDone: (Boolean) -> Unit) {
-        viewModelScope.launch {
-            val settings = latestSettings ?: repository.appSettings.filterNotNull().first()
-            val ok = vaultRepository.createPin(settings, pin)
-            if (ok) {
-                latestSettings = settings.copy(vaultPin = "", vaultPinSalt = "", vaultPinHash = "set")
-                _isVaultUnlocked.value = true
-                _showVaultPinDialog.value = false
-            }
-            onDone(ok)
-        }
-    }
-
-    fun lockVault() {
-        _isVaultUnlocked.value = false
-    }
-
-    fun setThemeMode(mode: MXThemeMode) {
-        _themeMode.value = mode
-        updateSettings { it.copy(themeMode = mode.name) }
-    }
-
-    /** Persisted home section order/visibility keys (CSV in app_settings.homeSections). */
-    val homeSections: StateFlow<List<String>> = repository.appSettings
-        .map { settings -> parseHomeSections(settings?.homeSections) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DEFAULT_HOME_SECTIONS)
-
-    fun toggleHomeSection(section: String) {
-        updateSettings { settings ->
-            val current = parseHomeSections(settings.homeSections).toMutableList()
-            if (section in current) current.remove(section) else current.add(section)
-            settings.copy(homeSections = current.joinToString(","))
-        }
-    }
-
-    fun resetHomeSections() {
-        updateSettings { it.copy(homeSections = DEFAULT_HOME_SECTIONS.joinToString(",")) }
-    }
-
-    private fun parseHomeSections(raw: String?): List<String> {
-        if (raw.isNullOrBlank()) return DEFAULT_HOME_SECTIONS
-        val valid = raw.split(",").map { it.trim() }.filter { it in DEFAULT_HOME_SECTIONS }
-        return if (valid.isEmpty()) DEFAULT_HOME_SECTIONS else valid
-    }
-
-    // Modal Triggers
-    fun openVideoInfo(item: MediaItemEntity) { _showInfoModal.value = item }
-    fun closeVideoInfo() { _showInfoModal.value = null }
-    fun openNetworkStreamDialog() { _showNetworkStreamDialog.value = true }
-    fun closeNetworkStreamDialog() { _showNetworkStreamDialog.value = false }
-    fun openEqualizerSheet() { _showEqualizerSheet.value = true }
-    fun closeEqualizerSheet() { _showEqualizerSheet.value = false }
-    fun openPlaybackSpeedSheet() { _showPlaybackSpeedSheet.value = true }
-    fun closePlaybackSpeedSheet() { _showPlaybackSpeedSheet.value = false }
-    fun openAudioSubSheet() { _showAudioSubSheet.value = true }
-    fun closeAudioSubSheet() { _showAudioSubSheet.value = false }
-    /** Biometric unlock is an optional convenience gate on top of the PIN; encryption keys stay in Keystore. */
-    fun setVaultBiometricEnabled(enabled: Boolean) {
-        updateSettings { it.copy(vaultBiometricEnabled = enabled) }
-    }
-
-    fun unlockVaultWithBiometric() {
-        _isVaultUnlocked.value = true
-        _showVaultPinDialog.value = false
-    }
-
-    fun openVaultPinDialog() { _showVaultPinDialog.value = true }
-    fun closeVaultPinDialog() { _showVaultPinDialog.value = false }
-
-    // --- Deletion with confirmation ---
-
-    /**
-     * Safe deletion flow. Local files on Android 11+ require a system confirmation IntentSender;
-     * the database record is only removed after a confirmed result. Non-file entries (saved
-     * streams) are removed immediately after this method is called from a confirmed dialog.
-     */
-    fun prepareDelete(item: MediaItemEntity, vaultEntryId: String? = null): DeleteOutcome {
-        val isLocal = MediaDeleter.isLocalMediaUri(item.uri)
-        if (!isLocal) {
-            viewModelScope.launch {
-                repository.deleteMediaRecord(item.id)
-                if (_currentMediaItem.value?.id == item.id) closePlayer()
-                if (vaultEntryId != null) vaultRepository.markOriginalDeleted(vaultEntryId)
-            }
-            return DeleteOutcome.Done(item, vaultEntryId)
-        }
-        val uri = runCatching { Uri.parse(item.uri) }.getOrNull()
-            ?: return DeleteOutcome.Failed("Invalid file URI")
-        val sender = MediaDeleter.createDeleteRequest(getApplication(), listOf(uri))
-        if (sender != null) return DeleteOutcome.NeedsSystemConfirmation(item, sender, vaultEntryId)
-        val deleted = MediaDeleter.deleteDirect(getApplication(), uri)
-        return if (deleted) {
-            viewModelScope.launch {
-                repository.deleteMediaRecord(item.id)
-                if (_currentMediaItem.value?.id == item.id) closePlayer()
-                if (vaultEntryId != null) vaultRepository.markOriginalDeleted(vaultEntryId)
-            }
-            DeleteOutcome.Done(item, vaultEntryId)
-        } else {
-            DeleteOutcome.Failed("The file could not be deleted")
-        }
-    }
-
-    fun onDeleteConfirmed(item: MediaItemEntity, vaultEntryId: String? = null) {
-        viewModelScope.launch {
-            repository.deleteMediaRecord(item.id)
-            if (_currentMediaItem.value?.id == item.id) closePlayer()
-            if (vaultEntryId != null) vaultRepository.markOriginalDeleted(vaultEntryId)
-        }
-    }
-
-    fun onDeleteCancelled() { /* keep all records and files */ }
-
-    /** Kept for compatibility with existing confirmation dialogs (now routed through prepareDelete). */
-    fun deleteMediaItem(item: MediaItemEntity): DeleteOutcome = prepareDelete(item)
-
-    fun unhideLegacyItem(item: MediaItemEntity) {
-        viewModelScope.launch { repository.toggleVaultHidden(item.id, false) }
-    }
-
-    fun removeSavedStream(item: MediaItemEntity) {
-        viewModelScope.launch {
-            repository.deleteMediaRecord(item.id)
-        }
-    }
-
-    fun playNetworkStream(url: String, title: String = "") {
-        viewModelScope.launch {
-            val newItem = repository.addNewMediaStream(
-                title = title.ifBlank { getApplication<Application>().getString(com.tahadeab.noorplayer.R.string.network_stream) },
-                streamUrl = url
-            )
-            playMedia(newItem)
-            _showNetworkStreamDialog.value = false
-        }
-    }
-
-    suspend fun exportBackupJson(): String = repository.exportBackupJson()
-
-    suspend fun importBackupJson(json: String): Boolean = repository.importBackupJson(json)
-
-    fun formatTimeMs(ms: Long): String {
-        val totalSecs = (ms / 1000).toInt()
-        val hours = totalSecs / 3600
-        val mins = (totalSecs % 3600) / 60
-        val secs = totalSecs % 60
-        return if (hours > 0) String.format(Locale.US, "%d:%02d:%02d", hours, mins, secs)
-        else String.format(Locale.US, "%02d:%02d", mins, secs)
-    }
-
-    fun formatFileSize(bytes: Long): String {
-        if (bytes <= 0) return getApplication<Application>().getString(com.tahadeab.noorplayer.R.string.unknown_size)
-        val kb = bytes / 1024.0
-        val mb = kb / 1024.0
-        val gb = mb / 1024.0
-        return when {
-            gb >= 1.0 -> String.format(Locale.US, "%.2f GB", gb)
-            mb >= 1.0 -> String.format(Locale.US, "%.1f MB", mb)
-            else -> String.format(Locale.US, "%.1f KB", kb)
-        }
-    }
-
-    private fun hasPermission(permission: String): Boolean =
-        ContextCompat.checkSelfPermission(getApplication(), permission) == PackageManager.PERMISSION_GRANTED
-
-    fun refreshLibrary() {
-        val videoAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            hasPermission(Manifest.permission.READ_MEDIA_VIDEO)
-        } else hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
-        val audioAllowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            hasPermission(Manifest.permission.READ_MEDIA_AUDIO)
-        } else hasPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
-        _hasVideoPermission.value = videoAllowed
-        _hasAudioPermission.value = audioAllowed
-        if (!videoAllowed && !audioAllowed) return
-        viewModelScope.launch {
-            _isScanning.value = true
-            withContext(Dispatchers.IO) {
-                runCatching { repository.refreshLibrary(videoAllowed, audioAllowed) }
-            }
-            _isScanning.value = false
-        }
-    }
-
     init {
-        viewModelScope.launch {
-            repository.prepareInitialData()
-            refreshLibrary()
-        }
         viewModelScope.launch {
             repository.appSettings.filterNotNull().collect { settings ->
                 latestSettings = settings
                 if (!restoredPreferencesOnce) {
                     restoredPreferencesOnce = true
-                    val restoredTheme = runCatching { MXThemeMode.valueOf(settings.themeMode) }.getOrElse {
-                        when (settings.themeMode) {
-                            "AMOLED", "AMOLED_BLACK" -> MXThemeMode.AMOLED
-                            "LIGHT", "LIGHT_BLUE" -> MXThemeMode.LIGHT
-                            else -> MXThemeMode.DARK
-                        }
-                    }
-                    _themeMode.value = restoredTheme
                     DecoderType.entries.firstOrNull { it.name == settings.defaultDecoder }?.let {
                         _decoderType.value = it
                     }
@@ -1085,13 +678,6 @@ class MXPlayerViewModel(application: Application) : AndroidViewModel(application
         }
     }
 }
-
-val DEFAULT_HOME_SECTIONS = listOf(
-    "continue_watching",
-    "recently_added",
-    "continue_listening",
-    "quick_actions"
-)
 
 fun VaultEntryEntity.toPlayable(context: android.content.Context): MediaItemEntity = MediaItemEntity(
     id = "vault_$id",

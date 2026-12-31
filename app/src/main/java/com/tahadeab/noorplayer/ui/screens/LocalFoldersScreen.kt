@@ -100,7 +100,7 @@ fun LocalFoldersScreen(
                 .fillMaxSize()
                 .testTag("folders_grid")
         ) {
-            items(folders, key = { it.folderName }) { summary ->
+            items(folders, key = { it.folderName }, contentType = { "folder" }) { summary ->
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceContainer,
                     shape = RoundedCornerShape(20.dp),

@@ -2,12 +2,10 @@ package com.tahadeab.noorplayer.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.os.Build
 import android.util.LruCache
-import android.util.Size
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,105 +17,49 @@ import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.SubcomposeAsyncImage
+import coil.request.ImageRequest
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Small in-memory thumbnail cache. Thumbnails are generated locally from the user's own media
- * (MediaStore thumbnail or a single decoded frame); nothing is written to disk or uploaded.
+ * Legacy in-memory thumbnail cache retained only so existing caches can be cleared from
+ * Settings. New thumbnails are handled by Coil's memory/disk caches (see NoorApplication).
  */
 object ThumbnailCache {
-    private val cache = object : LruCache<String, Bitmap>(12 * 1024 * 1024) {
+    private val legacyCache = object : LruCache<String, Bitmap>(2 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
     }
 
-    fun get(key: String): Bitmap? = cache.get(key)
+    private val cleared = AtomicBoolean(false)
+
+    fun get(key: String): Bitmap? = legacyCache.get(key)
 
     fun put(key: String, bitmap: Bitmap) {
-        cache.put(key, bitmap)
+        legacyCache.put(key, bitmap)
     }
 
-    fun clear() = cache.evictAll()
-}
-
-private fun loadVideoFrame(context: Context, uriString: String): Bitmap? {
-    val uri = Uri.parse(uriString)
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        runCatching {
-            return context.contentResolver.loadThumbnail(uri, Size(480, 270), null)
-        }
+    fun clear() {
+        legacyCache.evictAll()
+        cleared.set(true)
     }
-    runCatching {
-        val retriever = MediaMetadataRetriever()
-        try {
-            if (uri.scheme == "content" || uri.scheme == "android.resource") {
-                retriever.setDataSource(context, uri)
-            } else {
-                retriever.setDataSource(uri.path ?: uriString)
-            }
-            return retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
-        } finally {
-            runCatching { retriever.release() }
-        }
-    }
-    return null
-}
-
-/** Loads a local video frame (or cover art for audio) off the main thread with memory caching. */
-@Composable
-fun rememberMediaThumbnail(item: MediaItemEntity): ImageBitmap? {
-    val context = LocalContext.current
-    val key = item.thumbnailUri ?: item.uri
-    val state by produceState<ImageBitmap?>(
-        initialValue = ThumbnailCache.get(key)?.asImageBitmap(),
-        key1 = key,
-        key2 = item.isVideo
-    ) {
-        if (value != null) return@produceState
-        val bitmap = withContext(Dispatchers.IO) {
-            val source = item.thumbnailUri ?: item.uri
-            if (item.isVideo) {
-                loadVideoFrame(context, source)
-            } else {
-                runCatching {
-                    val uri = Uri.parse(source)
-                    val retriever = MediaMetadataRetriever()
-                    try {
-                        if (uri.scheme == "content") retriever.setDataSource(context, uri)
-                        else retriever.setDataSource(uri.path ?: source)
-                        retriever.embeddedPicture?.let { bytes ->
-                            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-                        }
-                    } finally {
-                        runCatching { retriever.release() }
-                    }
-                }.getOrNull()
-            }
-        }
-        if (bitmap != null) {
-            ThumbnailCache.put(key, bitmap)
-            value = bitmap.asImageBitmap()
-        }
-    }
-    return state
 }
 
 /**
- * Rounded media preview used by Home, Videos, Music and Library rows. Falls back to a calm
- * tonal tile with a genre-appropriate icon while the frame loads or when it is unavailable.
+ * Rounded media preview used by Home, Videos, Music and Library rows. Video frames are decoded by
+ * Coil's VideoFrameDecoder; embedded audio artwork goes through [AudioArtworkFetcher] with
+ * downsampling and bounded concurrency. Missing thumbnails fall back to a tonal tile with a
+ * genre-appropriate icon.
  */
 @Composable
 fun NoorThumbnail(
@@ -125,8 +67,15 @@ fun NoorThumbnail(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 14.dp
 ) {
+    val context = LocalContext.current
     val shape = RoundedCornerShape(cornerRadius)
-    val bitmap = rememberMediaThumbnail(item)
+    val source = item.thumbnailUri?.takeIf { it.isNotBlank() } ?: item.uri
+    val model: Any? = when {
+        source.isBlank() -> null
+        item.isVideo -> source
+        else -> AudioArtwork(source)
+    }
+
     Box(
         modifier = modifier
             .clip(shape)
@@ -140,20 +89,119 @@ fun NoorThumbnail(
             ),
         contentAlignment = Alignment.Center
     ) {
-        if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
+        if (model != null) {
+            SubcomposeAsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(model)
+                    .crossfade(true)
+                    .build(),
                 contentDescription = item.title,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                loading = { ThumbnailFallback(item) },
+                error = { ThumbnailFallback(item) }
             )
         } else {
-            Icon(
-                imageVector = if (item.isVideo) Icons.Outlined.Movie else Icons.Outlined.MusicNote,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
-                modifier = Modifier.size(30.dp)
-            )
+            ThumbnailFallback(item)
         }
     }
 }
+
+@Composable
+private fun ThumbnailFallback(item: MediaItemEntity) {
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (item.isVideo) Icons.Outlined.Movie else Icons.Outlined.MusicNote,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
+            modifier = Modifier.size(30.dp)
+        )
+    }
+}
+
+/**
+ * Coil fetcher for embedded audio artwork. Reads MediaMetadataRetriever.embeddedPicture off the
+ * main thread with bounded parallelism and downsamples with BitmapFactory.Options.inSampleSize to
+ * the requested display size.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AudioArtworkFetcher private constructor(
+    private val context: Context,
+    private val data: AudioArtwork,
+    private val options: coil.request.Options
+) : coil.fetch.Fetcher {
+
+    override suspend fun fetch(): coil.fetch.FetchResult? {
+        val bytes = kotlinx.coroutines.withContext(ioDispatcher) {
+            runCatching {
+                val uri = Uri.parse(data.uri)
+                val retriever = MediaMetadataRetriever()
+                try {
+                    if (uri.scheme == "content" || uri.scheme == "android.resource") {
+                        retriever.setDataSource(context, uri)
+                    } else {
+                        retriever.setDataSource(uri.path ?: data.uri)
+                    }
+                    retriever.embeddedPicture
+                } finally {
+                    runCatching { retriever.release() }
+                }
+            }.getOrNull()
+        } ?: return null
+        if (bytes.isEmpty()) return null
+
+        val bitmap = kotlinx.coroutines.withContext(ioDispatcher) {
+            runCatching {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                val targetWidth = options.size.width.coerceAtLeast(1)
+                val targetHeight = options.size.height.coerceAtLeast(1)
+                var sampleSize = 1
+                if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+                    while (
+                        (bounds.outWidth / (sampleSize * 2)) >= targetWidth &&
+                        (bounds.outHeight / (sampleSize * 2)) >= targetHeight
+                    ) {
+                        sampleSize *= 2
+                    }
+                }
+                val decodeOptions = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
+            }.getOrNull()
+        } ?: return null
+
+        val encoded = java.io.ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, 88, encoded)
+        bitmap.recycle()
+        val outBytes = encoded.toByteArray()
+        return coil.fetch.SourceResult(
+            source = coil.decode.ImageSource(
+                source = okio.Buffer().write(outBytes),
+                context = context
+            ),
+            mimeType = "image/jpeg",
+            dataSource = coil.decode.DataSource.DISK
+        )
+    }
+
+    class Factory(private val context: Context) : coil.fetch.Fetcher.Factory<AudioArtwork> {
+        override fun create(
+            data: AudioArtwork,
+            options: coil.request.Options,
+            imageLoader: coil.ImageLoader
+        ): coil.fetch.Fetcher = AudioArtworkFetcher(context, data, options)
+    }
+
+    companion object {
+        private val ioDispatcher = Dispatchers.IO.limitedParallelism(4)
+    }
+}
+
+/** Stable Coil cache key/model for embedded audio artwork. */
+data class AudioArtwork(val uri: String)
