@@ -457,4 +457,25 @@
     <string name="study_notes_export">Export notes as Markdown</string>
     <string name="study_exported">Saved to %1$s</string>
     <string name="study_export_failed">Could not save study notes</string>
+
+    <!-- Phase 2: music tabs, track menu, queue -->
+    <string name="music_tab_tracks">Tracks</string>
+    <string name="music_tab_artists">Artists</string>
+    <string name="music_tab_albums">Albums</string>
+    <string name="music_tab_folders">Folders</string>
+    <string name="music_tab_playlists">Playlists</string>
+    <string name="music_unknown_artist">Unknown artist</string>
+    <string name="music_unknown_album">Unknown album</string>
+    <string name="music_play_next">Play next</string>
+    <string name="music_toggle_favorite">Toggle favorite</string>
+    <string name="music_track_info">Track info</string>
+    <string name="music_queue">Up next queue</string>
+    <string name="music_queue_title">Up next</string>
+    <string name="music_queue_empty">The queue is empty. Use “Play next” on any track to add it here.</string>
+    <string name="music_queue_clear">Clear queue</string>
+    <string name="music_manage_playlists">Manage playlists</string>
+
+    <!-- Phase 2: video overlay quick controls -->
+    <string name="player_rotate">Rotate screen</string>
+    <string name="player_background_audio">Background audio play</string>
 </resources>

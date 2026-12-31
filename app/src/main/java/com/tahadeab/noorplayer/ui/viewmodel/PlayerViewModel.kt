@@ -88,8 +88,19 @@ class PlayerViewModel(
         override fun onPlaybackStateChanged(playbackState: Int) {
             _isBuffering.value = playbackState == Player.STATE_BUFFERING
             if (playbackState == Player.STATE_ENDED) {
-                _isPlaying.value = false
-                _controller.value?.seekTo(0L)
+                val next = _queue.value.firstOrNull()
+                val c = _controller.value
+                if (next != null && c != null) {
+                    _queue.value = _queue.value.drop(1)
+                    _currentMediaItem.value = next
+                    _playbackPositionMs.value = 0L
+                    _durationMs.value = if (next.durationMs > 0L) next.durationMs else 1000L
+                    _isPlaying.value = true
+                    startPlaybackOnController(c, next, 0L)
+                } else {
+                    _isPlaying.value = false
+                    c?.seekTo(0L)
+                }
             }
         }
 
@@ -291,6 +302,53 @@ class PlayerViewModel(
     private val _currentMediaItem = MutableStateFlow<MediaItemEntity?>(null)
     val currentMediaItem: StateFlow<MediaItemEntity?> = _currentMediaItem.asStateFlow()
 
+    private val _queue = MutableStateFlow<List<MediaItemEntity>>(emptyList())
+    val queue: StateFlow<List<MediaItemEntity>> = _queue.asStateFlow()
+
+    private val _backgroundAudioPlay = MutableStateFlow(false)
+    val backgroundAudioPlay: StateFlow<Boolean> = _backgroundAudioPlay.asStateFlow()
+
+    /** Inserts [item] at the front of the Up Next queue (deduplicated). */
+    fun playNext(item: MediaItemEntity) {
+        _queue.value = listOf(item) + _queue.value.filterNot { it.id == item.id }
+    }
+
+    fun clearQueue() {
+        _queue.value = emptyList()
+    }
+
+    /** Plays an item chosen from the Up Next queue and removes it from the queue. */
+    fun playQueued(item: MediaItemEntity) {
+        _queue.value = _queue.value.filterNot { it.id == item.id }
+        playMedia(item)
+    }
+
+    fun toggleBackgroundAudioPlay() {
+        val next = !_backgroundAudioPlay.value
+        _backgroundAudioPlay.value = next
+        updateSettings { it.copy(backgroundPlayMode = next) }
+    }
+
+    /**
+     * Skips to the front of the Up Next queue, or falls back to the next item in [fallback]
+     * (wrapping around) when the queue is empty.
+     */
+    fun skipNext(fallback: List<MediaItemEntity> = emptyList()) {
+        val current = _currentMediaItem.value
+        val queued = _queue.value.firstOrNull()
+        val next = queued ?: run {
+            if (fallback.isEmpty()) return
+            val idx = fallback.indexOfFirst { it.id == current?.id }
+            when {
+                idx >= 0 && fallback.size > 1 -> fallback[(idx + 1) % fallback.size]
+                idx < 0 -> fallback.first()
+                else -> return
+            }
+        }
+        if (queued != null) _queue.value = _queue.value.drop(1)
+        playMedia(next)
+    }
+
     private val _isPlaying = MutableStateFlow(false)
     val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
 
@@ -454,6 +512,7 @@ class PlayerViewModel(
         c?.clearMediaItems()
         pendingPlay = null
         _currentMediaItem.value = null
+        _queue.value = emptyList()
         _isPlaying.value = false
         _isScreenLocked.value = false
         _isBuffering.value = false
@@ -653,6 +712,7 @@ class PlayerViewModel(
                         _equalizerPreset.value =
                             if (settings.equalizerPreset == "Normal") "Flat" else settings.equalizerPreset
                     }
+                    _backgroundAudioPlay.value = settings.backgroundPlayMode
                 }
             }
         }

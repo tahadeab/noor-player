@@ -116,6 +116,8 @@ fun VideoPlayerActivityScreen(
     onOpenEqualizer: () -> Unit,
     onOpenInfo: () -> Unit,
     onTogglePip: () -> Unit = {},
+    backgroundAudioPlay: Boolean = false,
+    onToggleBackgroundAudio: () -> Unit = {},
     onBack: () -> Unit,
     formatTime: (Long) -> String
 ) {
@@ -202,10 +204,10 @@ fun VideoPlayerActivityScreen(
         }
     }
 
-    // Controls overlay auto-hide
-    LaunchedEffect(isOverlayVisible, interactionTick, isScrubbing, isScreenLocked, inPipMode) {
-        if (isOverlayVisible && !isScreenLocked && !isScrubbing && !inPipMode) {
-            delay(4500)
+    // Controls overlay auto-hide while playing (3.5s); stay visible when paused.
+    LaunchedEffect(isOverlayVisible, interactionTick, isScrubbing, isScreenLocked, inPipMode, isPlaying) {
+        if (isOverlayVisible && isPlaying && !isScreenLocked && !isScrubbing && !inPipMode) {
+            delay(3500)
             isOverlayVisible = false
         }
     }
@@ -537,6 +539,19 @@ fun VideoPlayerActivityScreen(
             onOpenEqualizer = onOpenEqualizer,
             onOpenInfo = onOpenInfo,
             onTogglePip = onTogglePip,
+            onRotateScreen = {
+                activity?.let { act ->
+                    val landscape = act.resources.configuration.orientation ==
+                        android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                    act.requestedOrientation = if (landscape) {
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    } else {
+                        android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    }
+                }
+            },
+            backgroundAudioPlay = backgroundAudioPlay,
+            onToggleBackgroundAudio = onToggleBackgroundAudio,
             onBack = onBack,
             formatTime = formatTime
         )

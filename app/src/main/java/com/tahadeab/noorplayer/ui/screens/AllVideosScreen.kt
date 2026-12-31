@@ -59,6 +59,7 @@ import com.tahadeab.noorplayer.ui.components.NoorBadge
 import com.tahadeab.noorplayer.ui.components.NoorChip
 import com.tahadeab.noorplayer.ui.components.NoorEmptyState
 import com.tahadeab.noorplayer.ui.components.NoorThumbnail
+import com.tahadeab.noorplayer.util.Formatters
 
 @Composable
 fun AllVideosScreen(
@@ -257,20 +258,10 @@ private fun VideoRow(
                 )
                 if (video.durationMs > 0L) {
                     NoorBadge(
-                        text = formatTime(video.durationMs),
+                        text = Formatters.isolateLtr(formatTime(video.durationMs)),
                         modifier = Modifier
                             .align(Alignment.BottomEnd)
                             .padding(5.dp)
-                    )
-                }
-                if (video.resolution.isNotBlank()) {
-                    NoorBadge(
-                        text = video.resolution,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(5.dp),
-                        container = MaterialTheme.colorScheme.primary.copy(alpha = 0.88f),
-                        content = MaterialTheme.colorScheme.onPrimary
                     )
                 }
                 if (hasPlayed) {
@@ -299,12 +290,14 @@ private fun VideoRow(
                     lineHeight = 19.sp
                 )
                 Spacer(Modifier.height(4.dp))
+                val quality = if (video.isVideo) Formatters.qualityLabel(video.resolution) else ""
+                val meta = buildList {
+                    if (video.isVideo && video.folderName.isNotBlank()) add(video.folderName)
+                    add(Formatters.isolateLtr(formatSize(video.fileSize)))
+                    if (quality.isNotBlank()) add(Formatters.isolateLtr(quality))
+                }.joinToString(" · ")
                 Text(
-                    text = if (video.isVideo) {
-                        "${video.folderName} · ${formatSize(video.fileSize)}"
-                    } else {
-                        formatSize(video.fileSize)
-                    },
+                    text = meta,
                     fontSize = 11.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,

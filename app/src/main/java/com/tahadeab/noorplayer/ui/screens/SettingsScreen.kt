@@ -129,24 +129,20 @@ fun SettingsScreen(
     onRescan: () -> Unit,
     onExportBackup: () -> Unit = {},
     onImportBackup: () -> Unit = {},
-    onClearCache: () -> Unit = {}
+    onClearCache: () -> Unit = {},
+    updateManager: UpdateManager,
+    checkingUpdates: Boolean = false,
+    updateMessage: String? = null,
+    availableUpdate: UpdateInfo? = null,
+    onCheckForUpdate: () -> Unit = {},
+    onDismissUpdate: () -> Unit = {}
 ) {
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val scope = rememberCoroutineScope()
-    val updateManager = remember { UpdateManager(context) }
-    var checkingUpdates by remember { mutableStateOf(false) }
-    var updateMessage by remember { mutableStateOf<String?>(null) }
-    var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var settingsQuery by remember { mutableStateOf("") }
     val q = settingsQuery.trim().lowercase()
     fun matches(vararg keys: String): Boolean =
         q.isBlank() || keys.any { it.lowercase().contains(q) }
-
-    val noReleaseText = stringResource(R.string.update_none)
-    val latestText = stringResource(R.string.update_latest)
-    val networkErrorText = stringResource(R.string.network_error)
 
     Column(
         modifier = Modifier
@@ -177,46 +173,30 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MXThemeMode.entries.toList().chunked(3).forEach { rowThemes ->
+                    // System theme spans the full row; the four explicit themes form a balanced
+                    // 2-column grid below it.
+                    ThemeOption(
+                        theme = MXThemeMode.SYSTEM,
+                        selected = currentTheme == MXThemeMode.SYSTEM,
+                        onClick = { onThemeChanged(MXThemeMode.SYSTEM) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    listOf(
+                        listOf(MXThemeMode.DARK, MXThemeMode.AMOLED),
+                        listOf(MXThemeMode.LIGHT, MXThemeMode.DYNAMIC)
+                    ).forEach { rowThemes ->
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             rowThemes.forEach { theme ->
-                                val selected = currentTheme == theme
-                                val swatch = themeSwatch(theme)
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (selected) MaterialTheme.colorScheme.primaryContainer
-                                            else MaterialTheme.colorScheme.surfaceContainerHigh
-                                        )
-                                        .clickable { onThemeChanged(theme) }
-                                        .padding(horizontal = 8.dp, vertical = 12.dp)
-                                        .testTag("settings_theme_${theme.name}")
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(20.dp)
-                                            .clip(CircleShape)
-                                            .background(swatch.first())
-                                            .border(2.dp, swatch.last(), CircleShape)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = themeLabel(theme),
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
-                                        else MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1
-                                    )
-                                }
+                                ThemeOption(
+                                    theme = theme,
+                                    selected = currentTheme == theme,
+                                    onClick = { onThemeChanged(theme) },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
-                            repeat(3 - rowThemes.size) { Spacer(modifier = Modifier.weight(1f)) }
                         }
                     }
                 }
@@ -513,31 +493,7 @@ fun SettingsScreen(
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
-                        onClick = {
-                            if (checkingUpdates) return@OutlinedButton
-                            checkingUpdates = true
-                            updateMessage = null
-                            scope.launch {
-                                updateManager.fetchLatestRelease()
-                                    .onSuccess { info ->
-                                        if (info == null) {
-                                            updateMessage = noReleaseText
-                                        } else if (VersionUtils.isNewer(info.version, updateManager.currentVersion)) {
-                                            pendingUpdate = info
-                                            updateMessage = context.getString(R.string.update_available, info.version)
-                                        } else {
-                                            updateMessage = latestText
-                                        }
-                                    }
-                                    .onFailure {
-                                        updateMessage = context.getString(
-                                            R.string.update_failed,
-                                            it.message ?: networkErrorText
-                                        )
-                                    }
-                                checkingUpdates = false
-                            }
-                        },
+                        onClick = onCheckForUpdate,
                         enabled = !checkingUpdates,
                         shape = RoundedCornerShape(12.dp)
                     ) {
@@ -548,7 +504,7 @@ fun SettingsScreen(
                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                     }
                 }
-                pendingUpdate?.let { info ->
+                availableUpdate?.let { info ->
                     Spacer(Modifier.height(10.dp))
                     Button(
                         onClick = { showUpdateDialog = true },
@@ -672,13 +628,55 @@ fun SettingsScreen(
     }
 
     if (showUpdateDialog) {
-        pendingUpdate?.let { info ->
+        availableUpdate?.let { info ->
             UpdateAvailableDialog(
                 info = info,
                 currentVersion = updateManager.currentVersion,
-                onDismiss = { showUpdateDialog = false }
+                onDismiss = {
+                    showUpdateDialog = false
+                    onDismissUpdate()
+                }
             )
         }
+    }
+}
+
+@Composable
+private fun ThemeOption(
+    theme: MXThemeMode,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val swatch = themeSwatch(theme)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHigh
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp)
+            .testTag("settings_theme_${theme.name}")
+    ) {
+        Box(
+            modifier = Modifier
+                .size(20.dp)
+                .clip(CircleShape)
+                .background(swatch.first())
+                .border(2.dp, swatch.last(), CircleShape)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = themeLabel(theme),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer
+            else MaterialTheme.colorScheme.onSurface,
+            maxLines = 1
+        )
     }
 }
 

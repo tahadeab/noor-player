@@ -176,7 +176,7 @@
     <string name="language_english">English</string>
     <string name="language_arabic">العربية</string>
     <string name="settings_playback">فك الترميز والتشغيل</string>
-    <string name="decoder_hw_plus_title">Hardware+ ‏(موصى به)</string>
+    <string name="decoder_hw_plus_title">عتادي+ (موصى به)</string>
     <string name="decoder_hw_plus_desc">يستخدم فك الترميز العتادي مع دعم الاحتياطي.</string>
     <string name="decoder_hw_title">عتادي</string>
     <string name="decoder_hw_desc">يستخدم فك الترميز العتادي فقط.</string>
@@ -477,4 +477,25 @@
     <string name="study_notes_export">تصدير الملاحظات بصيغة Markdown</string>
     <string name="study_exported">تم الحفظ في %1$s</string>
     <string name="study_export_failed">تعذّر حفظ ملاحظات الدراسة</string>
+
+    <!-- Phase 2: music tabs, track menu, queue -->
+    <string name="music_tab_tracks">المقاطع</string>
+    <string name="music_tab_artists">الفنانون</string>
+    <string name="music_tab_albums">الألبومات</string>
+    <string name="music_tab_folders">المجلدات</string>
+    <string name="music_tab_playlists">قوائم التشغيل</string>
+    <string name="music_unknown_artist">فنان غير معروف</string>
+    <string name="music_unknown_album">ألبوم غير معروف</string>
+    <string name="music_play_next">تشغيل التالي</string>
+    <string name="music_toggle_favorite">تبديل المفضلة</string>
+    <string name="music_track_info">معلومات المقطع</string>
+    <string name="music_queue">قائمة التشغيل التالية</string>
+    <string name="music_queue_title">التالي</string>
+    <string name="music_queue_empty">قائمة الانتظار فارغة. استخدم «تشغيل التالي» على أي مقطع لإضافته هنا.</string>
+    <string name="music_queue_clear">مسح القائمة</string>
+    <string name="music_manage_playlists">إدارة قوائم التشغيل</string>
+
+    <!-- Phase 2: video overlay quick controls -->
+    <string name="player_rotate">تدوير الشاشة</string>
+    <string name="player_background_audio">تشغيل الصوت في الخلفية</string>
 </resources>

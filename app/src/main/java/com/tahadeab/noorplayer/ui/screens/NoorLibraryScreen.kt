@@ -47,6 +47,7 @@ import com.tahadeab.noorplayer.ui.components.NoorBadge
 import com.tahadeab.noorplayer.ui.components.NoorChip
 import com.tahadeab.noorplayer.ui.components.NoorEmptyState
 import com.tahadeab.noorplayer.ui.components.NoorThumbnail
+import com.tahadeab.noorplayer.util.Formatters
 
 enum class LibrarySection(val labelRes: Int, val testTag: String) {
     FOLDERS(R.string.library_folders, "library_folders"),
@@ -167,7 +168,7 @@ fun NoorLibraryScreen(
                                                 cornerRadius = 12.dp
                                             )
                                             NoorBadge(
-                                                text = formatTime(item.durationMs),
+                                                text = Formatters.isolateLtr(formatTime(item.durationMs)),
                                                 modifier = Modifier
                                                     .align(Alignment.BottomEnd)
                                                     .padding(4.dp)
@@ -186,8 +187,8 @@ fun NoorLibraryScreen(
                                             Text(
                                                 text = listOf(
                                                     item.folderName,
-                                                    formatTime(item.durationMs),
-                                                    formatSize(item.fileSize)
+                                                    Formatters.isolateLtr(formatTime(item.durationMs)),
+                                                    Formatters.isolateLtr(formatSize(item.fileSize))
                                                 ).filter { it.isNotBlank() }.joinToString(" · "),
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

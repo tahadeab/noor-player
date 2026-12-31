@@ -49,6 +49,7 @@ import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.db.VaultEntryEntity
 import com.tahadeab.noorplayer.ui.components.NoorBadge
+import com.tahadeab.noorplayer.util.Formatters
 
 @Composable
 fun PrivateVaultScreen(
@@ -278,7 +279,7 @@ fun PrivateVaultScreen(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            formatSize(entry.sizeBytes),
+                            Formatters.isolateLtr(formatSize(entry.sizeBytes)),
                             fontSize = 11.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             maxLines = 1,
@@ -367,7 +368,7 @@ fun PrivateVaultScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    formatSize(item.fileSize),
+                                    Formatters.isolateLtr(formatSize(item.fileSize)),
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

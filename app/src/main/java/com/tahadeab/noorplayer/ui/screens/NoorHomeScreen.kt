@@ -63,6 +63,7 @@ import com.tahadeab.noorplayer.ui.components.NoorEmptyState
 import com.tahadeab.noorplayer.ui.components.NoorSectionHeader
 import com.tahadeab.noorplayer.ui.components.NoorSwitchRow
 import com.tahadeab.noorplayer.ui.components.NoorThumbnail
+import com.tahadeab.noorplayer.util.Formatters
 
 @Composable
 fun NoorHomeScreen(
@@ -131,8 +132,8 @@ fun NoorHomeScreen(
                     item = hero,
                     subtitle = stringResource(
                         R.string.home_progress_subtitle,
-                        formatTime(hero.lastPositionMs),
-                        formatTime(hero.durationMs)
+                        Formatters.isolateLtr(formatTime(hero.lastPositionMs)),
+                        Formatters.isolateLtr(formatTime(hero.durationMs))
                     ),
                     formatTime = formatTime,
                     onClick = { onPlayVideo(hero) }
@@ -147,8 +148,8 @@ fun NoorHomeScreen(
                                 item = item,
                                 subtitle = stringResource(
                                     R.string.home_progress_subtitle,
-                                    formatTime(item.lastPositionMs),
-                                    formatTime(item.durationMs)
+                                    Formatters.isolateLtr(formatTime(item.lastPositionMs)),
+                                    Formatters.isolateLtr(formatTime(item.durationMs))
                                 ),
                                 badge = formatTime(item.durationMs),
                                 progress = if (item.durationMs > 0L)
@@ -171,7 +172,10 @@ fun NoorHomeScreen(
                     items(recentlyAdded, key = { it.id }, contentType = { "video" }) { item ->
                         PosterMediaCard(
                             item = item,
-                            subtitle = listOf(item.resolution, formatSize(item.fileSize))
+                            subtitle = listOf(
+                                Formatters.isolateLtr(item.resolution),
+                                Formatters.isolateLtr(formatSize(item.fileSize))
+                            )
                                 .filter { it.isNotBlank() }
                                 .joinToString(" · "),
                             badge = formatTime(item.durationMs),
@@ -233,12 +237,13 @@ fun NoorHomeScreen(
                         Text(
                             text = stringResource(
                                 R.string.home_progress_subtitle,
-                                formatTime(item.lastPositionMs),
-                                formatTime(item.durationMs)
+                                Formatters.isolateLtr(formatTime(item.lastPositionMs)),
+                                Formatters.isolateLtr(formatTime(item.durationMs))
                             ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Spacer(Modifier.height(6.dp))
                         val progress = if (item.durationMs > 0L)
@@ -431,9 +436,10 @@ private fun HeroContinueCard(
                 .fillMaxSize()
                 .background(
                     Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.05f),
-                        0.55f to Color.Black.copy(alpha = 0.45f),
-                        1f to Color.Black.copy(alpha = 0.9f)
+                        0f to Color.Black.copy(alpha = 0.55f),
+                        0.35f to Color.Black.copy(alpha = 0.16f),
+                        0.6f to Color.Black.copy(alpha = 0.42f),
+                        1f to Color.Black.copy(alpha = 0.92f)
                     )
                 )
         )
@@ -470,8 +476,9 @@ private fun HeroContinueCard(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.78f),
-                maxLines = 1
+                color = Color.White.copy(alpha = 0.82f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(8.dp))
             Box(
@@ -491,7 +498,7 @@ private fun HeroContinueCard(
             }
         }
         NoorBadge(
-            text = formatTime(item.durationMs),
+            text = Formatters.isolateLtr(formatTime(item.durationMs)),
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(12.dp)
@@ -527,7 +534,7 @@ private fun PosterMediaCard(
             )
             if (badge.isNotBlank() && badge != "00:00") {
                 NoorBadge(
-                    text = badge,
+                    text = Formatters.isolateLtr(badge),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .padding(6.dp)

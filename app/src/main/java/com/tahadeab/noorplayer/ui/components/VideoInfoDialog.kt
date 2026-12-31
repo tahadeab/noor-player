@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
+import com.tahadeab.noorplayer.util.Formatters
 import java.text.DateFormat
 import java.util.Date
 
@@ -62,13 +63,16 @@ fun VideoInfoDialog(
                     ) item.uri else item.uri.substringAfterLast('/')
                 )
                 if (item.resolution.isNotBlank()) {
-                    InfoRow(stringResource(R.string.info_resolution), item.resolution)
+                    val quality = Formatters.qualityLabel(item.resolution)
+                    val dimensions = Formatters.formatDimensions(item.resolution)
+                    val value = if (quality.isNotBlank()) "$quality · $dimensions" else dimensions
+                    InfoRow(stringResource(R.string.info_resolution), Formatters.isolateLtr(value))
                 }
                 if (item.durationMs > 0L) {
-                    InfoRow(stringResource(R.string.info_duration), formatTime(item.durationMs))
+                    InfoRow(stringResource(R.string.info_duration), Formatters.isolateLtr(formatTime(item.durationMs)))
                 }
                 if (item.fileSize > 0L) {
-                    InfoRow(stringResource(R.string.info_size), formatSize(item.fileSize))
+                    InfoRow(stringResource(R.string.info_size), Formatters.isolateLtr(formatSize(item.fileSize)))
                 }
                 if (item.folderName.isNotBlank()) {
                     InfoRow(stringResource(R.string.info_folder), item.folderName)
@@ -94,13 +98,16 @@ fun VideoInfoDialog(
                     }
                     if (diagnostics.width > 0 && diagnostics.height > 0) {
                         val fps = if (diagnostics.frameRate > 0f) String.format(java.util.Locale.US, " @ %.2f fps", diagnostics.frameRate) else ""
-                        InfoRow(stringResource(R.string.info_resolution), "${diagnostics.width}x${diagnostics.height}$fps")
+                        InfoRow(
+                            stringResource(R.string.info_resolution),
+                            Formatters.isolateLtr("${diagnostics.width}×${diagnostics.height}$fps")
+                        )
                     }
                     if (diagnostics.bitrate > 0) {
-                        InfoRow("Bitrate", "${diagnostics.bitrate / 1000} kbps")
+                        InfoRow("Bitrate", Formatters.isolateLtr("${diagnostics.bitrate / 1000} kbps"))
                     }
                     if (diagnostics.droppedFrames > 0) {
-                        InfoRow("Dropped frames", diagnostics.droppedFrames.toString())
+                        InfoRow("Dropped frames", Formatters.isolateLtr(diagnostics.droppedFrames.toString()))
                     }
                 }
             }

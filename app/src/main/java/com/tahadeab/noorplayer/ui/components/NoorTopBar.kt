@@ -78,7 +78,7 @@ private fun TopBarAction(
 }
 
 @Composable
-fun MXTopBar(
+fun NoorTopBar(
     title: String,
     subtitle: String? = null,
     searchQuery: String,
@@ -92,7 +92,10 @@ fun MXTopBar(
     onOpenCast: () -> Unit = {},
     sortOption: String = "date",
     onSortOptionSelected: (String) -> Unit,
-    onBackClick: (() -> Unit)? = null
+    onBackClick: (() -> Unit)? = null,
+    showSearchAction: Boolean = true,
+    showSettingsAction: Boolean = true,
+    showVaultAction: Boolean = true
 ) {
     var showMoreMenu by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -222,25 +225,23 @@ fun MXTopBar(
                         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TopBarAction(
-                            icon = Icons.Outlined.Search,
-                            contentDescription = stringResource(R.string.search_open),
-                            onClick = { onSearchModeChange(true) },
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.testTag("open_search_button")
-                        )
-                        TopBarAction(
-                            icon = Icons.Outlined.Lock,
-                            contentDescription = stringResource(R.string.vault_button),
-                            onClick = onOpenVault,
-                            modifier = Modifier.testTag("private_vault_button")
-                        )
-                        TopBarAction(
-                            icon = Icons.Outlined.Settings,
-                            contentDescription = stringResource(R.string.nav_settings),
-                            onClick = onOpenSettings,
-                            modifier = Modifier.testTag("settings_button")
-                        )
+                        if (showSearchAction) {
+                            TopBarAction(
+                                icon = Icons.Outlined.Search,
+                                contentDescription = stringResource(R.string.search_open),
+                                onClick = { onSearchModeChange(true) },
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.testTag("open_search_button")
+                            )
+                        }
+                        if (showSettingsAction) {
+                            TopBarAction(
+                                icon = Icons.Outlined.Settings,
+                                contentDescription = stringResource(R.string.nav_settings),
+                                onClick = onOpenSettings,
+                                modifier = Modifier.testTag("settings_button")
+                            )
+                        }
                         Box {
                             TopBarAction(
                                 icon = Icons.Filled.MoreHoriz,
@@ -255,6 +256,17 @@ fun MXTopBar(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                                 shape = RoundedCornerShape(18.dp)
                             ) {
+                                if (showVaultAction) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.vault_button)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Lock, contentDescription = null) },
+                                        onClick = {
+                                            showMoreMenu = false
+                                            onOpenVault()
+                                        },
+                                        modifier = Modifier.testTag("private_vault_button")
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.menu_cast)) },
                                     leadingIcon = { Icon(Icons.Outlined.Cast, contentDescription = null) },

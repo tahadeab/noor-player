@@ -71,11 +71,12 @@ import com.tahadeab.noorplayer.study.StudyNotesExporter
 import com.tahadeab.noorplayer.ui.components.AudioSubtitleSelectorSheet
 import com.tahadeab.noorplayer.ui.components.CastSheet
 import com.tahadeab.noorplayer.ui.components.EqualizerSheet
-import com.tahadeab.noorplayer.ui.components.MXNavTab
-import com.tahadeab.noorplayer.ui.components.MXTopBar
 import com.tahadeab.noorplayer.ui.components.NetworkStreamDialog
 import com.tahadeab.noorplayer.ui.components.NoorBottomBar
+import com.tahadeab.noorplayer.ui.components.NoorMiniPlayerBar
+import com.tahadeab.noorplayer.ui.components.NoorNavTab
 import com.tahadeab.noorplayer.ui.components.NoorNavigationRail
+import com.tahadeab.noorplayer.ui.components.NoorTopBar
 import com.tahadeab.noorplayer.ui.components.PlaybackSpeedSheet
 import com.tahadeab.noorplayer.ui.components.PrivateVaultDialog
 import com.tahadeab.noorplayer.ui.components.StudyNotesSheet
@@ -88,6 +89,7 @@ import com.tahadeab.noorplayer.ui.screens.FolderDetailScreen
 import com.tahadeab.noorplayer.ui.screens.LibrarySection
 import com.tahadeab.noorplayer.ui.screens.NoorHomeScreen
 import com.tahadeab.noorplayer.ui.screens.NoorLibraryScreen
+import com.tahadeab.noorplayer.ui.screens.NowPlayingScreen
 import com.tahadeab.noorplayer.ui.screens.PrivateVaultScreen
 import com.tahadeab.noorplayer.ui.screens.SettingsScreen
 import com.tahadeab.noorplayer.ui.screens.VideoPlayerActivityScreen
@@ -197,6 +199,8 @@ fun NoorApp(
     val sortOption by libraryViewModel.sortOption.collectAsStateWithLifecycle()
 
     val activeMediaItem by playerViewModel.currentMediaItem.collectAsStateWithLifecycle()
+    val queue by playerViewModel.queue.collectAsStateWithLifecycle()
+    val backgroundAudioPlay by playerViewModel.backgroundAudioPlay.collectAsStateWithLifecycle()
     val controller by playerViewModel.controller.collectAsStateWithLifecycle()
     val isPlaying by playerViewModel.isPlaying.collectAsStateWithLifecycle()
     val isBuffering by playerViewModel.isBuffering.collectAsStateWithLifecycle()
@@ -239,8 +243,11 @@ fun NoorApp(
     val accent by settingsViewModel.accent.collectAsStateWithLifecycle()
     val language by settingsViewModel.language.collectAsStateWithLifecycle()
     val availableUpdate by settingsViewModel.availableUpdate.collectAsStateWithLifecycle()
+    val checkingUpdates by settingsViewModel.checkingUpdates.collectAsStateWithLifecycle()
+    val updateMessage by settingsViewModel.updateMessage.collectAsStateWithLifecycle()
 
     var isSearchMode by remember { mutableStateOf(false) }
+    var showNowPlaying by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<MediaItemEntity?>(null) }
     var pendingVaultDelete by remember { mutableStateOf<VaultEntryEntity?>(null) }
     var showCastSheet by remember { mutableStateOf(false) }
@@ -248,12 +255,23 @@ fun NoorApp(
     var showStudyNotes by remember { mutableStateOf(false) }
 
     val activeVideo = activeMediaItem?.takeIf { it.isVideo }
+    val activeAudio = activeMediaItem?.takeIf { !it.isVideo }
     val routeBase = currentRoute?.substringBefore("?")
+    val isNestedRoute = routeBase in setOf(Routes.FOLDER, Routes.SETTINGS, Routes.VAULT, Routes.STREAMS)
+    val hideBottomBar = routeBase in setOf(Routes.SETTINGS, Routes.VAULT, Routes.STREAMS, Routes.FOLDER)
+    val showMiniPlayer = !isPlayerRoute && !showNowPlaying && activeAudio != null &&
+        routeBase !in setOf(Routes.SETTINGS, Routes.VAULT, Routes.STREAMS)
     val libraryArg = backStackEntry?.arguments?.getString("section")
     val librarySection = when {
         routeBase == Routes.STREAMS -> LibrarySection.STREAMS
         libraryArg != null -> runCatching { LibrarySection.valueOf(libraryArg) }.getOrDefault(LibrarySection.FOLDERS)
         else -> LibrarySection.FOLDERS
+    }
+
+    // Close Now Playing automatically when audio stops being the active media.
+    LaunchedEffect(activeMediaItem?.id, activeMediaItem?.isVideo) {
+        val media = activeMediaItem
+        if (media == null || media.isVideo) showNowPlaying = false
     }
 
     // Auto-open the fullscreen player route for video playback and leave it when playback closes.
@@ -289,18 +307,18 @@ fun NoorApp(
         }
     }
 
-    fun navigateTab(tab: MXNavTab) {
+    fun navigateTab(tab: NoorNavTab) {
         isSearchMode = false
         libraryViewModel.updateSearchQuery("")
         if (routeBase == Routes.VAULT) vaultViewModel.lockVault()
-        if (tab != MXNavTab.LIBRARY) libraryViewModel.selectFolder(null)
+        if (tab != NoorNavTab.LIBRARY) libraryViewModel.selectFolder(null)
         val target = when (tab) {
-            MXNavTab.HOME -> Routes.HOME
-            MXNavTab.VIDEOS -> Routes.VIDEOS
-            MXNavTab.MUSIC -> Routes.MUSIC
-            MXNavTab.LIBRARY -> Routes.library(LibrarySection.FOLDERS)
+            NoorNavTab.HOME -> Routes.HOME
+            NoorNavTab.VIDEOS -> Routes.VIDEOS
+            NoorNavTab.MUSIC -> Routes.MUSIC
+            NoorNavTab.LIBRARY -> Routes.library(LibrarySection.FOLDERS)
         }
-        if (routeBase == target.substringBefore("?") && (tab != MXNavTab.LIBRARY || librarySection == LibrarySection.FOLDERS)) return
+        if (routeBase == target.substringBefore("?") && (tab != NoorNavTab.LIBRARY || librarySection == LibrarySection.FOLDERS)) return
         navController.navigate(target) {
             popUpTo(Routes.HOME) { saveState = true }
             launchSingleTop = true
@@ -495,7 +513,7 @@ fun NoorApp(
             contentWindowInsets = if (isPlayerRoute) WindowInsets(0) else WindowInsets.safeDrawing,
             topBar = {
                 if (!isPlayerRoute) {
-                    MXTopBar(
+                    NoorTopBar(
                         title = when (routeBase) {
                             Routes.VAULT -> stringResource(R.string.title_vault)
                             Routes.SETTINGS -> stringResource(R.string.settings_screen_title)
@@ -549,7 +567,10 @@ fun NoorApp(
                         onOpenCast = { showCastSheet = true },
                         sortOption = sortOption,
                         onSortOptionSelected = { libraryViewModel.setSortOption(it) },
-                        onBackClick = if (routeBase != Routes.HOME || selectedFolder != null) {
+                        showSearchAction = routeBase != Routes.SETTINGS,
+                        showSettingsAction = routeBase != Routes.SETTINGS,
+                        showVaultAction = routeBase != Routes.SETTINGS,
+                        onBackClick = if (isNestedRoute) {
                             {
                                 if (isSearchMode) {
                                     isSearchMode = false
@@ -566,8 +587,23 @@ fun NoorApp(
                 }
             },
             bottomBar = {
-                if (!wideLayout && !isPlayerRoute) {
-                    NoorBottomBar(currentTab = tabForRoute(routeBase), onTabSelected = { navigateTab(it) })
+                if (!isPlayerRoute && !showNowPlaying) {
+                    androidx.compose.foundation.layout.Column {
+                        if (showMiniPlayer && activeAudio != null) {
+                            NoorMiniPlayerBar(
+                                item = activeAudio,
+                                isPlaying = isPlaying,
+                                currentPosMs = positionMs,
+                                durationMs = durationMs,
+                                onTogglePlayPause = { playerViewModel.togglePlayPause() },
+                                onNext = { playerViewModel.skipNext(allAudio) },
+                                onExpand = { showNowPlaying = true }
+                            )
+                        }
+                        if (!wideLayout && !hideBottomBar) {
+                            NoorBottomBar(currentTab = tabForRoute(routeBase), onTabSelected = { navigateTab(it) })
+                        }
+                    }
                 }
             }
         ) { innerPadding ->
@@ -647,7 +683,11 @@ fun NoorApp(
                                 onDeletePlaylist = { libraryViewModel.deletePlaylist(it) },
                                 onAddToPlaylist = { playlistId, mediaId -> libraryViewModel.addToPlaylist(playlistId, mediaId) },
                                 onRemoveFromPlaylist = { playlistId, mediaId -> libraryViewModel.removeFromPlaylist(playlistId, mediaId) },
-                                onLoadPlaylistSongs = { id, onLoaded -> libraryViewModel.loadPlaylistSongs(id, onLoaded) }
+                                onLoadPlaylistSongs = { id, onLoaded -> libraryViewModel.loadPlaylistSongs(id, onLoaded) },
+                                onOpenNowPlaying = { showNowPlaying = true },
+                                onPlayNext = { playerViewModel.playNext(it) },
+                                onToggleFavorite = { libraryViewModel.toggleFavorite(it) },
+                                onOpenTrackInfo = { playerViewModel.openVideoInfo(it) }
                             )
                         }
                         libraryDestination(
@@ -729,7 +769,13 @@ fun NoorApp(
                                     settingsViewModel.clearCache {
                                         Toast.makeText(context, context.getString(R.string.cache_cleared), Toast.LENGTH_SHORT).show()
                                     }
-                                }
+                                },
+                                updateManager = settingsViewModel.updateManager,
+                                checkingUpdates = checkingUpdates,
+                                updateMessage = updateMessage,
+                                availableUpdate = availableUpdate,
+                                onCheckForUpdate = { settingsViewModel.checkForUpdate(manual = true) },
+                                onDismissUpdate = { settingsViewModel.dismissAvailableUpdate() }
                             )
                         }
                         composable(Routes.VAULT) {
@@ -803,6 +849,8 @@ fun NoorApp(
                                     onOpenEqualizer = { playerViewModel.openEqualizerSheet() },
                                     onOpenInfo = { playerViewModel.openVideoInfo(media) },
                                     onTogglePip = onTogglePip,
+                                    backgroundAudioPlay = backgroundAudioPlay,
+                                    onToggleBackgroundAudio = { playerViewModel.toggleBackgroundAudioPlay() },
                                     onBack = { playerViewModel.closePlayer() },
                                     formatTime = { libraryViewModel.formatTimeMs(it) }
                                 )
@@ -811,6 +859,29 @@ fun NoorApp(
                     }
                 }
             }
+        }
+
+        // Full-screen Now Playing overlay for audio playback.
+        val nowPlayingItem = activeAudio
+        if (showNowPlaying && nowPlayingItem != null) {
+            val freshItem = allAudio.firstOrNull { it.id == nowPlayingItem.id } ?: nowPlayingItem
+            NowPlayingScreen(
+                item = freshItem,
+                isPlaying = isPlaying,
+                currentPosMs = positionMs,
+                durationMs = durationMs,
+                queue = queue,
+                audioFiles = allAudio,
+                formatTime = { libraryViewModel.formatTimeMs(it) },
+                onTogglePlayPause = { playerViewModel.togglePlayPause() },
+                onSeek = { playerViewModel.seekTo(it) },
+                onOpenEqualizer = { playerViewModel.openEqualizerSheet() },
+                onPlayAudio = { playerViewModel.playMedia(it) },
+                onPlayNextTrack = { playerViewModel.playQueued(it) },
+                onClearQueue = { playerViewModel.clearQueue() },
+                onToggleFavorite = { libraryViewModel.toggleFavorite(it) },
+                onDismiss = { showNowPlaying = false }
+            )
         }
     }
 
@@ -1016,11 +1087,11 @@ fun NoorApp(
     }
 }
 
-private fun tabForRoute(routeBase: String?): MXNavTab = when (routeBase) {
-    Routes.VIDEOS -> MXNavTab.VIDEOS
-    Routes.MUSIC -> MXNavTab.MUSIC
-    Routes.LIBRARY, Routes.STREAMS, Routes.FOLDER -> MXNavTab.LIBRARY
-    else -> MXNavTab.HOME
+private fun tabForRoute(routeBase: String?): NoorNavTab = when (routeBase) {
+    Routes.VIDEOS -> NoorNavTab.VIDEOS
+    Routes.MUSIC -> NoorNavTab.MUSIC
+    Routes.LIBRARY, Routes.STREAMS, Routes.FOLDER -> NoorNavTab.LIBRARY
+    else -> NoorNavTab.HOME
 }
 
 private fun NavGraphBuilder.libraryDestination(

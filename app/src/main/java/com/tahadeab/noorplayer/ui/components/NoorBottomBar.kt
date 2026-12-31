@@ -48,7 +48,7 @@ import com.tahadeab.noorplayer.R
  * Four primary destinations from the Noor Design System: Home, Videos, Music, Library.
  * Settings and the vault are reached from the top bar so the bottom bar stays uncluttered.
  */
-enum class MXNavTab(
+enum class NoorNavTab(
     val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
@@ -63,8 +63,8 @@ enum class MXNavTab(
 /** Floating bottom navigation used on phones / portrait. */
 @Composable
 fun NoorBottomBar(
-    currentTab: MXNavTab,
-    onTabSelected: (MXNavTab) -> Unit
+    currentTab: NoorNavTab,
+    onTabSelected: (NoorNavTab) -> Unit
 ) {
     Box(
         modifier = Modifier
@@ -86,7 +86,7 @@ fun NoorBottomBar(
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp, vertical = 6.dp)
             ) {
-                MXNavTab.entries.forEach { tab ->
+                NoorNavTab.entries.forEach { tab ->
                     NavBarItem(
                         tab = tab,
                         selected = tab == currentTab,
@@ -101,7 +101,7 @@ fun NoorBottomBar(
 
 @Composable
 private fun NavBarItem(
-    tab: MXNavTab,
+    tab: NoorNavTab,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -158,8 +158,8 @@ private fun NavBarItem(
 /** Navigation rail used on tablets and landscape wide screens. */
 @Composable
 fun NoorNavigationRail(
-    currentTab: MXNavTab,
-    onTabSelected: (MXNavTab) -> Unit,
+    currentTab: NoorNavTab,
+    onTabSelected: (NoorNavTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -172,7 +172,7 @@ fun NoorNavigationRail(
             modifier = Modifier
                 .padding(top = 24.dp, start = 8.dp, end = 8.dp)
         ) {
-            MXNavTab.entries.forEach { tab ->
+            NoorNavTab.entries.forEach { tab ->
                 val isSelected = tab == currentTab
                 val label = stringResource(tab.labelRes)
                 val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
@@ -221,6 +221,6 @@ fun NoorNavigationRail(
 /** Legacy wrapper retained for existing call sites. */
 @Composable
 fun MXBottomNav(
-    currentTab: MXNavTab,
-    onTabSelected: (MXNavTab) -> Unit
+    currentTab: NoorNavTab,
+    onTabSelected: (NoorNavTab) -> Unit
 ) = NoorBottomBar(currentTab, onTabSelected)

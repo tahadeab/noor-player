@@ -15,6 +15,7 @@ import com.tahadeab.noorplayer.data.db.PlaylistEntity
 import com.tahadeab.noorplayer.data.repository.MediaRepository
 import com.tahadeab.noorplayer.security.MediaDeleter
 import com.tahadeab.noorplayer.security.VaultRepository
+import com.tahadeab.noorplayer.util.Formatters
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -218,25 +219,11 @@ class LibraryViewModel(
         viewModelScope.launch { repository.deleteMediaRecord(item.id) }
     }
 
-    fun formatTimeMs(ms: Long): String {
-        val totalSecs = (ms / 1000).toInt()
-        val hours = totalSecs / 3600
-        val mins = (totalSecs % 3600) / 60
-        val secs = totalSecs % 60
-        return if (hours > 0) String.format(Locale.US, "%d:%02d:%02d", hours, mins, secs)
-        else String.format(Locale.US, "%02d:%02d", mins, secs)
-    }
+    fun formatTimeMs(ms: Long): String = Formatters.formatDuration(ms)
 
     fun formatFileSize(bytes: Long): String {
         if (bytes <= 0) return getApplication<Application>().getString(R.string.unknown_size)
-        val kb = bytes / 1024.0
-        val mb = kb / 1024.0
-        val gb = mb / 1024.0
-        return when {
-            gb >= 1.0 -> String.format(Locale.US, "%.2f GB", gb)
-            mb >= 1.0 -> String.format(Locale.US, "%.1f MB", mb)
-            else -> String.format(Locale.US, "%.1f KB", kb)
-        }
+        return Formatters.formatFileSize(bytes)
     }
 
     private fun hasPermission(permission: String): Boolean =
