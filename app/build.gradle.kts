@@ -135,6 +135,7 @@ dependencies {
   implementation(libs.androidx.media3.exoplayer.dash)
   implementation(libs.androidx.media3.exoplayer.rtsp)
   implementation(libs.androidx.media3.exoplayer.rtmp)
+  implementation(libs.androidx.media3.datasource.okhttp)
   implementation(libs.media3.ffmpeg.decoder)
   implementation(libs.smbj)
   implementation(libs.androidx.biometric)
