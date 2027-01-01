@@ -103,12 +103,13 @@ object WebDavParser {
             return trimmed
         }
         val base = baseUrl.trim().trimEnd('/')
-        val suffix = if (trimmed.startsWith("/")) trimmed else "/$trimmed"
-        val schemeEnd = base.indexOf("://").takeIf { it >= 0 } ?: return "$base$suffix"
+        val schemeEnd = base.indexOf("://").takeIf { it >= 0 } ?: return "$base/${trimmed.trimStart('/')}"
         val authorityStart = schemeEnd + 3
         val pathStart = base.indexOf('/', authorityStart)
-        val authority = if (pathStart < 0) base.substring(authorityStart) else base.substring(authorityStart, pathStart)
-        return "${base.substring(0, schemeEnd)}://$authority$suffix"
+        val origin = if (pathStart < 0) base else base.substring(0, pathStart)
+        val basePath = if (pathStart < 0) "" else base.substring(pathStart)
+        val resolvedPath = if (trimmed.startsWith("/")) trimmed else "$basePath/${trimmed.trimStart('/')}"
+        return "$origin$resolvedPath"
     }
 }
 
