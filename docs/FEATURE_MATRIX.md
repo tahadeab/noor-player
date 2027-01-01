@@ -8,7 +8,11 @@ Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pe
 | Library | Search / folder filter / sort | ✅ | ✅ | Enhanced M2 |
 | Library | Favorites | ✅ | ✅ (vault hidden excluded) | ✅ |
 | Playback | Media3 MediaSession background playback + notification | ✅📱 | ✅📱 | ✅ |
-| Playback | Real 5-band Equalizer + volume boost | ✅📱 | ✅📱 | ✅ |
+| Playback | Real 10-band DSP Equalizer + volume boost (Phase 3, CI run 53092546317) | ✅📱 | ✅📱 | ✅ |
+| Playback | Skip Silence (Phase 3) | no | no | Yes: ExoPlayer skip-silence session command + persisted toggle (CI run 53092546317) |
+| Playback | A-B Loop (Phase 3) | no | no | Yes: AbLoop state machine + 50 ms enforcement, overlay/Now Playing controls (CI run 53092546317) |
+| Playback | Sleep Timer (Phase 3) | no | no | Yes: 5-60 min countdown + end-of-track, SleepTimerSheet (CI run 53092546317) |
+| Playback | FFmpeg decoder option (Phase 3) | no | no | Yes: runtime detection + extension mode; not bundled (honest fallback to SW MediaCodec) (CI run 53092546317) |
 | Playback | HW / HW+ / SW decoder selection | partial (exo default) | ✅ real MediaCodecSelector + rebuild 📱 | Done M3: in-player stats panel |
 | Playback | Decoder diagnostics (name, hw, format, fps, bitrate, dropped frames) | ❌ | ✅ real analytics + info dialog 📱 | ✅ M3 |
 | Playback | Embedded audio track listing/selection | ❌ | ✅ TrackSelectionOverride 📱 | ✅ |

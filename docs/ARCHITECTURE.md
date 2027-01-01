@@ -21,7 +21,7 @@ NoorApplication (Application, ImageLoaderFactory, owns AppContainer)
          ├─ PlaybackService (MediaSessionService, owns single ExoPlayer)
          │   ├─ ModeCodecSelector (HW / HW+ / SW)
          │   ├─ AnalyticsListener → PlaybackDiagnostics StateFlow
-         │   └─ LoudnessEnhancer + Equalizer on audio session
+         │   └─ LoudnessEnhancer + TenBandEqualizerProcessor (10-band DSP in audio sink)
          ├─ VaultContentProvider (non-exported, read-only decrypted stream)
          └─ SubtitleParser (SRT/VTT/ASS/SSA + encoding detection)
 ```
@@ -41,7 +41,10 @@ NoorApplication (Application, ImageLoaderFactory, owns AppContainer)
 - Demo media rows from old versions are deleted on startup by id/known hosts; user data is never wiped.
 
 ## Playback
-- `PlaybackService` is the only owner of ExoPlayer. UI talks through a Media3 `MediaController` using custom session commands: `SET_BOOST`, `SET_EQ`, `SET_DECODER`.
+- `PlaybackService` is the only owner of ExoPlayer. UI talks through a Media3 `MediaController` using custom session commands: `SET_BOOST`, `SET_EQ`, `SET_DECODER`, `SET_SKIP_SILENCE`.
+- 10-band DSP equalizer (`playback/dsp/TenBandEqualizer.kt`): `TenBandEqualizerProcessor` extends `BaseAudioProcessor` and is installed once through a custom `DefaultRenderersFactory.buildAudioSink` (`DefaultAudioSink.Builder.setAudioProcessors`). `SET_EQ` sends 10 gain values (-12..+12 dB) applied lock-free on the next audio buffer; no player rebuild. Non-16-bit or >2-channel formats pass through.
+- Skip Silence, A-B loop and sleep timer live in `PlayerViewModel` (`SET_SKIP_SILENCE` → `ExoPlayer.setSkipSilenceEnabled`; A-B state machine `playback/AbLoop.kt` enforced by a 50 ms poll; sleep timer countdown plus end-of-track interception).
+- FFmpeg: `DecoderType.FFMPEG` enables `DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER` so Media3 picks up `androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer` if the optional extension is bundled; `playback/decoder/FfmpegDecoderSupport.kt` detects its presence at runtime and Settings disables the option with an honest fallback note when absent (the extension is not published as a prebuilt Maven artifact and is not bundled).
 - Decoder preference is enforced through a `MediaCodecSelector` (`SW` software-only, `HW` hardware-only, `HW+` full framework priority list). Changing it rebuilds the player and swaps it into the MediaSession via `MediaSession.setPlayer`, preserving item, position, speed and play state.
 - Decoder diagnostics (`PlaybackDiagnostics`) are populated from real `AnalyticsListener` callbacks (video decoder name, hardware flag, mime, size, fps, bitrate, dropped frames, errors).
 - Embedded subtitle cues come from `Player.Listener.onCues`; external subtitles are parsed by `SubtitleParser` and rendered by `SubtitleViewOverlay` with delay support.

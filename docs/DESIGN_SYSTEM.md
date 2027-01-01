@@ -46,6 +46,11 @@ IBM Plex Sans Arabic (Arabic + Latin) bundled in `res/font/` (SIL OFL 1.1, `docs
 - Video player overlay: translucent vertical gradient scrims (no boxed frames), top bar (Back, ellipsized title `weight(1f)`, decoder badge `HW+`, CC, Equalizer, Study Notes shortcut, `⋮` overflow), LTR center transport with 3.5 s auto-hide while playing, LTR seek bar with thumbnail preview bubble, compact quick controls (Lock, Speed pill `1.0x`, Aspect/Fit, Rotate, Background audio, PiP) with ≥48 dp targets.
 - Sheets and dialogs: theme-driven primary accent, glass scrims, rounded menus, synced lyrics panel.
 
+## Phase 3 player additions
+- Now Playing quick pills now scroll horizontally and include Skip Silence, A-B loop (OFF → Set B → A-B active) and Sleep Timer (remaining time LTR-isolated); Equalizer sheet upgraded to 10 ISO bands (31 Hz–16 kHz) with the same presets and ±12 dB sliders.
+- Video player overflow menu adds Skip silence, A-B loop and Sleep timer entries; the sleep timer opens `SleepTimerSheet` (Off, End of track, 5/10/15/30/45/60 minutes) with the active countdown shown in the pill/header.
+- Settings decoder list includes FFmpeg (software) with an explicit "not bundled; falls back to software MediaCodec" description when the optional extension is absent.
+
 ## Motion
 Short (150-250 ms) eased transitions; no decorative motion that blocks playback controls. Player controls fade automatically and respect system "remove animations".
 

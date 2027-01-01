@@ -1,6 +1,6 @@
 # Execution State
 
-Last updated: 2026-12-31
+Last updated: 2027-01-01
 
 ## Release baseline
 - Latest published release: **v2.1.0** (`versionCode` 12, tag `v2.1.0`) — full visual redesign "Warm light on ink"; Release run `52953154931` success (signed APK 18,656,469 bytes + `.sha256`).
@@ -21,6 +21,7 @@ Last updated: 2026-12-31
 | M7 Full visual redesign (all screens, components, icon, colours) | v2.1.0 | Implemented; Android CI green on `79b5cb3` (run `52950467269`); vault/streams follow-up + docs/version on `0c3dd4f` (CI run `52952605807` green); tagged v2.1.0; Release run `52953154931` success |
 | Phase 1 Architecture refactor, performance & APK cleanup | v2.1.0+ | Implemented on `085cefc`, follow-up fixes through `b783589`; Android CI green on `b783589` (run `52962567655`, assembleDebug + full testDebugUnitTest including new AppContainer/CacheManager tests) |
 | Phase 2 UI/UX redesign, RTL/BiDi fixes, music & video player UI | v2.1.0+ | Implemented on `9da9842` + `566c34e`; Android CI green on `566c34e` (run `52967935349`, assembleDebug + full testDebugUnitTest including new `FormattersTest`) |
+| Phase 3 DSP, Skip Silence, A-B Loop, Sleep Timer, FFmpeg support | v2.1.0+ | Implemented on `52cf003`; Android CI green (run `53092546317`, assembleDebug + full testDebugUnitTest including `TenBandEqualizerTest`, `AbLoopTest`, `FfmpegDecoderSupportTest`) |
 
 ## M1 delivered and CI-verified (commit `05ed761`, CI run `52749593051`)
 - Encrypted vault: chunked AES-256-GCM via Android Keystore (`VaultStore`/`VaultCrypto`), salted PBKDF2-HMAC-SHA256 PIN with 5-attempt lockout (`VaultAuth`/`VaultRepository`), no default PIN, legacy plaintext PIN migrated then cleared, legacy hidden items kept as explicit migration list, encrypted import verified (size + SHA-256) before commit, read-only non-exported `VaultContentProvider` streams decrypted bytes (no plaintext temp files), export to app external files dir, `FLAG_SECURE` + lock on `ON_STOP`.
@@ -87,6 +88,15 @@ Last updated: 2026-12-31
 - Preserved non-negotiables: `applicationId`/namespace `com.tahadeab.noorplayer`, Room DB filename `mx_player_db`, existing test suites, Vault, Media3 service, Dual Subtitles, Transcript, Study Notes, Equalizer, DLNA, Backup/Restore, GitHub Updater.
 - Verification: GitHub Actions Android CI run `52967935349` on `566c34e` = success (`assembleDebug` + full `testDebugUnitTest`, zero regressions).
 
+## Phase 3 delivered (commit `52cf003`, CI run `53092546317` green)
+- **10-band DSP equalizer**: new pure-Kotlin `playback/dsp/TenBandEqualizer.kt` (`Biquad` RBJ peaking-EQ coefficients + `TenBandEqualizerProcessor : BaseAudioProcessor`) with ISO bands 31/62/125/250/500/1k/2k/4k/8k/16k Hz, ±12 dB gain, 16-bit PCM mono/stereo with passthrough/fallback for unsupported formats, lock-free gain snapshots. Installed once via a custom `DefaultRenderersFactory.buildAudioSink` (`DefaultAudioSink.Builder.setAudioProcessors`); `SET_EQ` session command now pushes 10 floats and never rebuilds the player. `EqualizerSheet` upgraded to 10 bands/presets with updated curve graph and band labels. Unit tests in `TenBandEqualizerTest` (coefficients, boost/cut response, bypass, clamping, unsupported encoding).
+- **Skip Silence**: `SET_SKIP_SILENCE` custom session command → `PlaybackService.setSkipSilence` calls `ExoPlayer.setSkipSilenceEnabled`; persisted in `noor_playback_prefs` SharedPreferences (no Room schema change); toggle in video overlay overflow and Now Playing quick pills.
+- **A-B Loop**: pure state machine `playback/AbLoop.kt` (`AbLoopState`, `AbLoopLogic` OFF → A_SET → ACTIVE → OFF, minimum 500 ms segment, `jumpTarget`); `PlayerViewModel` tracks state and enforces the loop via a 50 ms position poll; cycle control in video overlay overflow and Now Playing pills. Unit tests in `AbLoopTest`.
+- **Sleep Timer**: `PlayerViewModel` countdown (`sleepTimerRemainingMs`), end-of-track mode intercepted in `onPlaybackStateChanged(STATE_ENDED)`, 5/10/15/30/45/60 min options; new `ui/components/SleepTimerSheet.kt` (test tags `sleep_timer_option_*`) wired in `NoorNavGraph`, accessible from Now Playing and video overlay overflow.
+- **FFmpeg decoder**: `DecoderType.FFMPEG` + `playback/decoder/FfmpegDecoderSupport.kt` reflectively detects an optionally bundled `androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer`; `PlaybackService` enables `EXTENSION_RENDERER_MODE_PREFER` and SW MediaCodec filtering for FFMPEG mode; Settings shows the FFmpeg option disabled with an honest "not bundled; falls back to software MediaCodec" description when the extension is absent (no GPL/LGPL native binaries added). Unit tests in `FfmpegDecoderSupportTest`.
+- **Strings**: 20 new EN/AR keys added in lockstep (`decoder_ffmpeg_*`, `player_skip_silence*`, `player_ab_loop`, `ab_loop_*`, `sleep_timer*`); parity check reports `missing keys: []`. All existing test tags and Phase 1/2 features preserved; `applicationId`/namespace and `mx_player_db` unchanged, no Room migration required.
+- Verification: GitHub Actions Android CI run `53092546317` on `52cf003` = success (`assembleDebug` + full `testDebugUnitTest`, zero regressions).
+
 ## Blocked / pending manual verification
 - No local JDK/Android SDK/emulator: all compile/test verification is via GitHub Actions only.
 - Physical device tests pending: Samsung SM-N970U (API 31) and Galaxy Tab S8 — hardware/software decoder switching, HDR, Keystore vault streaming, biometrics (not yet implemented), DLNA cast, PIP, background playback.
@@ -95,6 +105,6 @@ Last updated: 2026-12-31
 - Social preview images uploaded manually (outside repo).
 
 ## Next
-1. Phase 3: FFmpeg decoder, 10-band DSP, Skip Silence, A-B Loop, Sleep Timer.
-2. Physical-device verification pass on Samsung SM-N970U (API 31) and Galaxy Tab S8 (RTL Arabic layouts, player controls, PiP, background audio).
+1. Physical-device verification pass on Samsung SM-N970U (API 31) and Galaxy Tab S8 (10-band EQ audio output, skip silence, A-B loop tightness, sleep timer, RTL Arabic layouts, player controls, PiP, background audio).
+2. Decide whether to ship an NDK-built optional Media3 FFmpeg extension flavor (current build detects it when present but does not bundle it).
 3. Review open Dependabot PRs #10/#11 and prepare the next signed release.
