@@ -11,6 +11,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.log10
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 @OptIn(UnstableApi::class)
@@ -90,6 +91,57 @@ class TenBandEqualizerTest {
         val processor = TenBandEqualizerProcessor()
         val format = AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_FLOAT)
         assertEquals(AudioProcessor.AudioFormat.NOT_SET, processor.configure(format))
+    }
+
+    @Test
+    fun preampLinearConvertsDecibelsToGain() {
+        assertEquals(1.0, Biquad.preampLinear(0.0).toDouble(), 0.0001)
+        assertEquals(1.9953, Biquad.preampLinear(6.0).toDouble(), 0.001)
+        assertEquals(0.5012, Biquad.preampLinear(-6.0).toDouble(), 0.001)
+        // Clamped to the supported ±24 dB range.
+        assertEquals(Biquad.preampLinear(24.0), Biquad.preampLinear(99.0))
+    }
+
+    @Test
+    fun softClipLimitsSamplesSmoothly() {
+        assertEquals(0f, Biquad.softClip(0f), 0.0001f)
+        assertEquals(0.7616f, Biquad.softClip(1f), 0.001f)
+        assertEquals(-0.7616f, Biquad.softClip(-1f), 0.001f)
+        val hot = Biquad.softClip(8f)
+        assertTrue(hot > 0.9f && hot < 1f)
+        val cold = Biquad.softClip(-8f)
+        assertTrue(cold < -0.9f && cold > -1f)
+    }
+
+    @Test
+    fun processorAppliesPreampWhenBandsAreFlat() {
+        val processor = TenBandEqualizerProcessor()
+        processor.update(true, FloatArray(10), preampDb = -6f)
+        val format = AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT)
+        processor.configure(format)
+        processor.flush()
+        val input = pcmSamples(shortArrayOf(1000, 1000, -1000, -1000))
+        processor.queueInput(input)
+        val out = ShortArray(4)
+        processor.output.asShortBuffer().get(out)
+        val expected = (Biquad.softClip(1000f * Biquad.preampLinear(-6.0) / 32768f) * 32767f).roundToInt()
+        assertEquals(expected.toFloat(), out[0].toFloat(), 4f)
+        assertEquals(-out[0].toInt(), out[2].toInt())
+        assertTrue(out[0] < 1000)
+    }
+
+    @Test
+    fun processorBypassesWhenDisabledAndFlat() {
+        val processor = TenBandEqualizerProcessor()
+        processor.update(false, FloatArray(10), preampDb = 0f)
+        val format = AudioProcessor.AudioFormat(48000, 2, C.ENCODING_PCM_16BIT)
+        processor.configure(format)
+        processor.flush()
+        val input = pcmSamples(shortArrayOf(500, -500))
+        processor.queueInput(input)
+        val out = ShortArray(2)
+        processor.output.asShortBuffer().get(out)
+        assertTrue(shortArrayOf(500, -500).contentEquals(out))
     }
 
     private fun pcmSamples(samples: ShortArray): ByteBuffer {

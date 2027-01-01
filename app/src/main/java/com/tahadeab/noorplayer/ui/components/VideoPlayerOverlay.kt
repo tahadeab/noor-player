@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Repeat
@@ -135,6 +136,9 @@ fun VideoPlayerOverlay(
     diagnostics: DecoderDiagnosticsState? = null,
     onOpenTranscript: (() -> Unit)? = null,
     onOpenStudyNotes: (() -> Unit)? = null,
+    zoomScale: Float = 1f,
+    onResetZoom: () -> Unit = {},
+    onCaptureFrame: (() -> Unit)? = null,
     formatTime: (Long) -> String
 ) {
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -314,6 +318,30 @@ fun VideoPlayerOverlay(
                             },
                             modifier = Modifier.testTag("file_info_button")
                         )
+                        if (onCaptureFrame != null) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_capture_frame), color = Color.White) },
+                                leadingIcon = { Icon(Icons.Default.PhotoCamera, contentDescription = null, tint = Color.White) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onCaptureFrame()
+                                    onUserInteraction()
+                                },
+                                modifier = Modifier.testTag("capture_frame_button")
+                            )
+                        }
+                        if (zoomScale > 1.01f) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.player_zoom_reset), color = Color.White) },
+                                leadingIcon = { Icon(Icons.Default.AspectRatio, contentDescription = null, tint = Color.White) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    onResetZoom()
+                                    onUserInteraction()
+                                },
+                                modifier = Modifier.testTag("reset_zoom_button")
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.player_audio_tracks), color = Color.White) },
                             leadingIcon = { Icon(Icons.Default.Subtitles, contentDescription = null, tint = Color.White) },

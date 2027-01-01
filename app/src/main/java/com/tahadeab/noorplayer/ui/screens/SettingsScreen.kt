@@ -37,6 +37,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -141,7 +142,9 @@ fun SettingsScreen(
     availableUpdate: UpdateInfo? = null,
     onCheckForUpdate: () -> Unit = {},
     onDismissUpdate: () -> Unit = {},
-    ffmpegAvailable: Boolean = false
+    ffmpegAvailable: Boolean = false,
+    autoFrameRate: Boolean = true,
+    onAutoFrameRateChanged: (Boolean) -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -300,7 +303,7 @@ fun SettingsScreen(
         Spacer(Modifier.height(18.dp))
 
         // ---------- PLAYBACK ----------
-        if (matches(stringResource(R.string.settings_playback), "decoder", "hw", "sw")) {
+        if (matches(stringResource(R.string.settings_playback), "decoder", "hw", "sw", "frame rate", "fps")) {
         SettingsGroupHeader(stringResource(R.string.settings_playback), Icons.Outlined.Memory)
         SettingsCard {
             Column(modifier = Modifier.padding(8.dp)) {
@@ -362,6 +365,34 @@ fun SettingsScreen(
                             )
                         }
                     }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .padding(vertical = 10.dp, horizontal = 10.dp)
+                        .testTag("settings_auto_frame_rate_row")
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.settings_auto_frame_rate_title),
+                            fontWeight = FontWeight.Medium,
+                            fontSize = 14.sp,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = stringResource(R.string.settings_auto_frame_rate_desc),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoFrameRate,
+                        onCheckedChange = onAutoFrameRateChanged,
+                        modifier = Modifier.testTag("settings_auto_frame_rate_switch")
+                    )
                 }
             }
         }

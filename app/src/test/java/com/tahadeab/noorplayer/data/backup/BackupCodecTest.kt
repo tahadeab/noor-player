@@ -51,4 +51,28 @@ class BackupCodecTest {
         assertNull(BackupCodec.decode("{\"format\":\"other\",\"version\":1}"))
         assertNull(BackupCodec.decode("{\"format\":\"noor-backup\",\"version\":99}"))
     }
+
+    @Test
+    fun excludesLanNasCredentialsFromExportAndImport() {
+        val snapshot = BackupSnapshot(
+            settings = AppSettingsEntity(),
+            streams = emptyList(),
+            playlists = emptyList(),
+            favoriteIds = emptyList()
+        )
+        val json = BackupCodec.encode(snapshot)
+        assertFalse(json.contains("networkServers"))
+        assertFalse(json.contains("encryptedPassword"))
+        assertFalse(json.contains("password"))
+
+        // Unknown network server blocks in a crafted backup are ignored.
+        val crafted = json.replace(
+            "\"favorites\": []",
+            "\"networkServers\": [{\"host\":\"nas.local\",\"password\":\"leak\"}], \"favorites\": []"
+        )
+        val decoded = BackupCodec.decode(crafted)
+        assertTrue(decoded != null)
+        assertTrue(decoded!!.streams.isEmpty())
+        assertTrue(decoded.favoriteIds.isEmpty())
+    }
 }

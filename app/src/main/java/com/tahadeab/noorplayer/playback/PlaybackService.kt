@@ -2,7 +2,9 @@ package com.tahadeab.noorplayer.playback
 
 import android.content.Context
 import android.content.Intent
+import android.media.audiofx.BassBoost
 import android.media.audiofx.LoudnessEnhancer
+import android.media.audiofx.Virtualizer
 import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
@@ -27,6 +29,9 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.tahadeab.noorplayer.data.network.NetworkServerStore
+import com.tahadeab.noorplayer.data.network.NoorDataSourceFactory
+import com.tahadeab.noorplayer.playback.dsp.AudioDelayProcessor
 import com.tahadeab.noorplayer.playback.dsp.Biquad
 import com.tahadeab.noorplayer.playback.dsp.TenBandEqualizerProcessor
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,10 +77,20 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private var enhancer: LoudnessEnhancer? = null
+    private var bassBoost: BassBoost? = null
+    private var virtualizer: Virtualizer? = null
     private val dspProcessor = TenBandEqualizerProcessor()
+    private val delayProcessor = AudioDelayProcessor()
     private var boostPercent: Int = 100
     private var eqEnabled: Boolean = true
     private var eqGainsDb: FloatArray = FloatArray(Biquad.BAND_COUNT)
+    private var eqPreampDb: Float = 0f
+    private var bassStrength: Int = 0
+    private var virtualizerStrength: Int = 0
+    private var audioDelayMs: Int = 0
+    private var playbackSpeed: Float = 1.0f
+    private var playbackPitch: Float = 1.0f
+    private var autoFrameRate: Boolean = true
     private var decoderMode: String = "HW_PLUS"
     private var skipSilenceEnabled: Boolean = false
 
@@ -166,22 +181,26 @@ class PlaybackService : MediaSessionService() {
                 enableAudioTrackPlaybackParams: Boolean
             ): AudioSink {
                 return DefaultAudioSink.Builder(context)
-                    .setAudioProcessors(arrayOf<AudioProcessor>(dspProcessor))
+                    .setAudioProcessors(arrayOf<AudioProcessor>(dspProcessor, delayProcessor))
                     .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .build()
             }
         }
         renderersFactory.setMediaCodecSelector(ModeCodecSelector(decoderMode))
-        if (decoderMode == "FFMPEG") {
-            // Uses media3-decoder-ffmpeg when the optional extension is bundled; MediaCodec
-            // software decoding remains the fallback when it is not present.
-            renderersFactory.setExtensionRendererMode(
+        // Jellyfin's prebuilt Media3 FFmpeg extension is bundled (org.jellyfin.media3:
+        // media3-ffmpeg-decoder). FFMPEG prefers it for audio (AC3/EAC3/DTS/TrueHD/FLAC/ALAC/
+        // Vorbis/Opus); HW_PLUS uses it only as fallback for formats unsupported by MediaCodec.
+        when (decoderMode) {
+            "FFMPEG" -> renderersFactory.setExtensionRendererMode(
                 DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            )
+            "HW_PLUS" -> renderersFactory.setExtensionRendererMode(
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
             )
         }
         val built = ExoPlayer.Builder(this, renderersFactory)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(this))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(NoorDataSourceFactory(this)))
             .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
@@ -192,6 +211,11 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
         built.setSkipSilenceEnabled(skipSilenceEnabled)
+        built.playbackParameters = PlaybackParameters(playbackSpeed, playbackPitch)
+        built.setVideoChangeFrameRateStrategy(
+            if (autoFrameRate) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
+            else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+        )
         built.addListener(playerListener)
         built.addAnalyticsListener(analyticsListener)
         return built
@@ -199,6 +223,10 @@ class PlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
+        val prefs = getSharedPreferences("noor_playback_prefs", Context.MODE_PRIVATE)
+        autoFrameRate = prefs.getBoolean("auto_frame_rate", true)
+        // Register saved LAN/NAS credentials in memory for WebDAV/SMB requests.
+        runCatching { NetworkServerStore.load(this) }
         val initial = buildPlayer()
         player = initial
         mediaSession = MediaSession.Builder(this, initial)
@@ -213,6 +241,11 @@ class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(COMMAND_SET_EQ, Bundle.EMPTY))
                         .add(SessionCommand(COMMAND_SET_DECODER, Bundle.EMPTY))
                         .add(SessionCommand(COMMAND_SET_SKIP_SILENCE, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_AUDIO_DELAY, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_BASS_BOOST, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_VIRTUALIZER, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_PLAYBACK_PARAMS, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_AUTO_FRAME_RATE, Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
@@ -229,11 +262,28 @@ class PlaybackService : MediaSessionService() {
                         COMMAND_SET_BOOST -> setBoost(args.getInt(KEY_BOOST_PERCENT, 100))
                         COMMAND_SET_EQ -> setEq(
                             args.getBoolean(KEY_EQ_ENABLED, true),
-                            args.getFloatArray(KEY_EQ_GAINS) ?: FloatArray(Biquad.BAND_COUNT)
+                            args.getFloatArray(KEY_EQ_GAINS) ?: FloatArray(Biquad.BAND_COUNT),
+                            args.getFloat(KEY_EQ_PREAMP, 0f)
                         )
                         COMMAND_SET_DECODER -> setDecoderMode(args.getString(KEY_DECODER_NAME) ?: "HW_PLUS")
                         COMMAND_SET_SKIP_SILENCE -> setSkipSilence(
                             args.getBoolean(KEY_SKIP_SILENCE, false)
+                        )
+                        COMMAND_SET_AUDIO_DELAY -> setAudioDelay(
+                            args.getInt(KEY_AUDIO_DELAY_MS, 0)
+                        )
+                        COMMAND_SET_BASS_BOOST -> setBassBoost(
+                            args.getInt(KEY_STRENGTH, 0)
+                        )
+                        COMMAND_SET_VIRTUALIZER -> setVirtualizer(
+                            args.getInt(KEY_STRENGTH, 0)
+                        )
+                        COMMAND_SET_PLAYBACK_PARAMS -> setPlaybackParams(
+                            args.getFloat(KEY_PLAYBACK_SPEED, 1f),
+                            args.getFloat(KEY_PLAYBACK_PITCH, 1f)
+                        )
+                        COMMAND_SET_AUTO_FRAME_RATE -> setAutoFrameRate(
+                            args.getBoolean(KEY_AUTO_FRAME_RATE, true)
                         )
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
@@ -281,17 +331,77 @@ class PlaybackService : MediaSessionService() {
         attachedSessionId = sessionId
         runCatching {
             enhancer?.release()
+            bassBoost?.release()
+            virtualizer?.release()
             enhancer = LoudnessEnhancer(sessionId)
+            bassBoost = runCatching { BassBoost(0, sessionId) }.getOrNull()
+            virtualizer = runCatching { Virtualizer(0, sessionId) }.getOrNull()
             applyBoost(boostPercent)
+            applyBassBoost()
+            applyVirtualizer()
         }
     }
 
-    private fun setEq(enabled: Boolean, gainsDb: FloatArray) {
+    private fun setEq(enabled: Boolean, gainsDb: FloatArray, preampDb: Float = 0f) {
         eqEnabled = enabled
+        eqPreampDb = preampDb.coerceIn(-12f, 12f)
         eqGainsDb = FloatArray(Biquad.BAND_COUNT) { index ->
             gainsDb.getOrElse(index) { 0f }.coerceIn(-12f, 12f)
         }
-        dspProcessor.update(eqEnabled, eqGainsDb)
+        dspProcessor.update(eqEnabled, eqGainsDb, eqPreampDb)
+    }
+
+    private fun setAudioDelay(ms: Int) {
+        audioDelayMs = ms.coerceIn(-AudioDelayProcessor.MAX_DELAY_MS, AudioDelayProcessor.MAX_DELAY_MS)
+        delayProcessor.setDelayMs(audioDelayMs)
+    }
+
+    private fun setBassBoost(strength: Int) {
+        bassStrength = strength.coerceIn(0, 1000)
+        applyBassBoost()
+    }
+
+    private fun applyBassBoost() {
+        val effect = bassBoost ?: return
+        runCatching {
+            if (bassStrength <= 0) {
+                effect.enabled = false
+            } else {
+                effect.setStrength(bassStrength.toShort())
+                effect.enabled = true
+            }
+        }
+    }
+
+    private fun setVirtualizer(strength: Int) {
+        virtualizerStrength = strength.coerceIn(0, 1000)
+        applyVirtualizer()
+    }
+
+    private fun applyVirtualizer() {
+        val effect = virtualizer ?: return
+        runCatching {
+            if (virtualizerStrength <= 0) {
+                effect.enabled = false
+            } else {
+                effect.setStrength(virtualizerStrength.toShort())
+                effect.enabled = true
+            }
+        }
+    }
+
+    private fun setPlaybackParams(speed: Float, pitch: Float) {
+        playbackSpeed = speed.coerceIn(0.25f, 3.0f)
+        playbackPitch = pitch.coerceIn(0.5f, 2.0f)
+        player?.playbackParameters = PlaybackParameters(playbackSpeed, playbackPitch)
+    }
+
+    private fun setAutoFrameRate(enabled: Boolean) {
+        autoFrameRate = enabled
+        player?.setVideoChangeFrameRateStrategy(
+            if (enabled) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS
+            else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF
+        )
     }
 
     private fun setSkipSilence(enabled: Boolean) {
@@ -328,6 +438,10 @@ class PlaybackService : MediaSessionService() {
         attachedSessionId = C.AUDIO_SESSION_ID_UNSET
         runCatching { enhancer?.release() }
         enhancer = null
+        runCatching { bassBoost?.release() }
+        bassBoost = null
+        runCatching { virtualizer?.release() }
+        virtualizer = null
         mediaSession?.run {
             player.release()
             release()
@@ -347,5 +461,16 @@ class PlaybackService : MediaSessionService() {
         const val KEY_DECODER_NAME = "decoder"
         const val COMMAND_SET_SKIP_SILENCE = "com.tahadeab.noorplayer.SET_SKIP_SILENCE"
         const val KEY_SKIP_SILENCE = "skipSilence"
+        const val KEY_EQ_PREAMP = "preampDb"
+        const val COMMAND_SET_AUDIO_DELAY = "com.tahadeab.noorplayer.SET_AUDIO_DELAY"
+        const val KEY_AUDIO_DELAY_MS = "audioDelayMs"
+        const val COMMAND_SET_BASS_BOOST = "com.tahadeab.noorplayer.SET_BASS_BOOST"
+        const val KEY_STRENGTH = "strength"
+        const val COMMAND_SET_VIRTUALIZER = "com.tahadeab.noorplayer.SET_VIRTUALIZER"
+        const val COMMAND_SET_PLAYBACK_PARAMS = "com.tahadeab.noorplayer.SET_PLAYBACK_PARAMS"
+        const val KEY_PLAYBACK_SPEED = "speed"
+        const val KEY_PLAYBACK_PITCH = "pitch"
+        const val COMMAND_SET_AUTO_FRAME_RATE = "com.tahadeab.noorplayer.SET_AUTO_FRAME_RATE"
+        const val KEY_AUTO_FRAME_RATE = "autoFrameRate"
     }
 }

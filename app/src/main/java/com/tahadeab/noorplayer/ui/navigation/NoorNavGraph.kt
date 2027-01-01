@@ -235,6 +235,12 @@ fun NoorApp(
     val skipSilenceEnabled by playerViewModel.skipSilenceEnabled.collectAsStateWithLifecycle()
     val abLoopState by playerViewModel.abLoopState.collectAsStateWithLifecycle()
     val sleepTimerRemainingMs by playerViewModel.sleepTimerRemainingMs.collectAsStateWithLifecycle()
+    val playbackPitch by playerViewModel.playbackPitch.collectAsStateWithLifecycle()
+    val equalizerPreampDb by playerViewModel.equalizerPreampDb.collectAsStateWithLifecycle()
+    val bassBoostStrength by playerViewModel.bassBoostStrength.collectAsStateWithLifecycle()
+    val virtualizerStrength by playerViewModel.virtualizerStrength.collectAsStateWithLifecycle()
+    val audioDelayMs by playerViewModel.audioDelayMs.collectAsStateWithLifecycle()
+    val autoFrameRate by settingsViewModel.autoFrameRate.collectAsStateWithLifecycle()
     val sleepTimerEndOfTrack by playerViewModel.sleepTimerEndOfTrack.collectAsStateWithLifecycle()
     val showSleepTimerSheet by playerViewModel.showSleepTimerSheet.collectAsStateWithLifecycle()
 
@@ -783,7 +789,12 @@ fun NoorApp(
                                 availableUpdate = availableUpdate,
                                 onCheckForUpdate = { settingsViewModel.checkForUpdate(manual = true) },
                                 onDismissUpdate = { settingsViewModel.dismissAvailableUpdate() },
-                                ffmpegAvailable = FfmpegDecoderSupport.isAvailable()
+                                ffmpegAvailable = FfmpegDecoderSupport.isAvailable(),
+                                autoFrameRate = autoFrameRate,
+                                onAutoFrameRateChanged = { enabled ->
+                                    settingsViewModel.setAutoFrameRate(enabled)
+                                    playerViewModel.setAutoFrameRate(enabled)
+                                }
                             )
                         }
                         composable(Routes.VAULT) {
@@ -907,7 +918,10 @@ fun NoorApp(
                 onCycleAbLoop = { playerViewModel.cycleAbLoop() },
                 sleepTimerRemainingMs = sleepTimerRemainingMs,
                 sleepTimerEndOfTrack = sleepTimerEndOfTrack,
-                onOpenSleepTimer = { playerViewModel.openSleepTimerSheet() }
+                onOpenSleepTimer = { playerViewModel.openSleepTimerSheet() },
+                onMoveQueueItem = { from, to -> playerViewModel.moveQueueItem(from, to) },
+                onRemoveQueueItem = { item -> playerViewModel.removeFromQueue(item) },
+                onSaveQueueAsPlaylist = { name -> playerViewModel.saveQueueAsPlaylist(name) }
             )
         }
     }
@@ -1009,8 +1023,14 @@ fun NoorApp(
             activePreset = equalizerPreset,
             initialEnabled = equalizerEnabled,
             initialGainsDb = equalizerGains,
+            initialPreampDb = equalizerPreampDb,
+            initialBassBoost = bassBoostStrength,
+            initialVirtualizer = virtualizerStrength,
             onPresetSelected = { preset -> playerViewModel.setEqualizerPreset(preset) },
-            onEqChanged = { enabled, gains -> playerViewModel.setEqualizer(enabled, gains) },
+            onEqChanged = { enabled, gains, preamp -> playerViewModel.setEqualizer(enabled, gains, preamp) },
+            onPreampChanged = { playerViewModel.setEqualizerPreamp(it) },
+            onBassBoostChanged = { playerViewModel.setBassBoostStrength(it) },
+            onVirtualizerChanged = { playerViewModel.setVirtualizerStrength(it) },
             onDismiss = { playerViewModel.closeEqualizerSheet() }
         )
     }
@@ -1028,6 +1048,8 @@ fun NoorApp(
         PlaybackSpeedSheet(
             currentSpeed = speed,
             onSpeedSelected = { playerViewModel.setPlaybackSpeed(it) },
+            currentPitch = playbackPitch,
+            onPitchSelected = { playerViewModel.setPlaybackPitch(it) },
             onDismiss = { playerViewModel.closePlaybackSpeedSheet() }
         )
     }
@@ -1041,6 +1063,7 @@ fun NoorApp(
             availableAudioTracks = availableAudio,
             selectedAudioTrack = selectedAudio,
             volumePercent = volumePercent,
+            audioDelayMs = audioDelayMs,
             onSelectSubtitle = { playerViewModel.selectSubtitle(it) },
             onSelectSecondarySubtitle = { playerViewModel.selectSecondarySubtitle(it) },
             onLoadLocalSrt = { name, content -> playerViewModel.loadLocalSrtFile(name, content) },
@@ -1048,6 +1071,7 @@ fun NoorApp(
             onAdjustSubtitleDelay = { playerViewModel.adjustSubtitleDelay(it) },
             onSelectAudioTrack = { playerViewModel.selectAudioTrack(it) },
             onVolumeChange = { playerViewModel.setVolume(it) },
+            onAudioDelayChange = { playerViewModel.setAudioDelay(it) },
             onDismiss = { playerViewModel.closeAudioSubSheet() }
         )
     }
@@ -1199,6 +1223,7 @@ private fun LibraryContent(
         onPlayStream = { playerViewModel.playMedia(it) },
         onRemoveStream = { libraryViewModel.removeSavedStream(it) },
         onOpenNetworkStreamDialog = { playerViewModel.openNetworkStreamDialog() },
+        onPlayUrl = { url, title -> playerViewModel.playNetworkStream(url, title) },
         onOpenVault = openVault,
         onRequestPermission = requestPermission,
         onRescan = { libraryViewModel.refreshLibrary() },

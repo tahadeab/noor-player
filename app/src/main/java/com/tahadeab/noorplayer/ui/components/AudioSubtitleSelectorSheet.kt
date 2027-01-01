@@ -79,6 +79,7 @@ fun AudioSubtitleSelectorSheet(
     availableAudioTracks: List<AudioTrackInfo>,
     selectedAudioTrack: AudioTrackInfo?,
     volumePercent: Int,
+    audioDelayMs: Int = 0,
     initialTabIndex: Int = 0,
     onSelectSubtitle: (SubtitleTrack?) -> Unit,
     onSelectSecondarySubtitle: (SubtitleTrack?) -> Unit = {},
@@ -87,6 +88,7 @@ fun AudioSubtitleSelectorSheet(
     onAdjustSubtitleDelay: (Long) -> Unit,
     onSelectAudioTrack: (AudioTrackInfo?) -> Unit,
     onVolumeChange: (Int) -> Unit,
+    onAudioDelayChange: (Int) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(initialTabIndex) }
@@ -395,6 +397,35 @@ fun AudioSubtitleSelectorSheet(
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.tracks_audio_delay, audioDelayMs),
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { onAudioDelayChange((audioDelayMs - 50).coerceIn(-5000, 5000)) },
+                            modifier = Modifier.testTag("audio_delay_minus")
+                        ) {
+                            Text(stringResource(R.string.tracks_audio_delay_minus))
+                        }
+                        TextButton(
+                            onClick = { onAudioDelayChange((audioDelayMs + 50).coerceIn(-5000, 5000)) },
+                            modifier = Modifier.testTag("audio_delay_plus")
+                        ) {
+                            Text(stringResource(R.string.tracks_audio_delay_plus))
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.tracks_audio_delay_hint),
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
                     Text(
                         stringResource(R.string.tracks_audio_streams),
                         fontWeight = FontWeight.SemiBold,
@@ -410,7 +441,7 @@ fun AudioSubtitleSelectorSheet(
                             modifier = Modifier.padding(vertical = 8.dp)
                         )
                     } else {
-                        LazyColumn(modifier = Modifier.height(240.dp)) {
+                        LazyColumn(modifier = Modifier.height(190.dp)) {
                             items(availableAudioTracks, key = { it.id }, contentType = { "audio_track" }) { audio ->
                                 val isSelected = selectedAudioTrack?.id == audio.id
                                 Card(

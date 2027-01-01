@@ -1,7 +1,7 @@
 # Architecture
 
 ## Overview
-Noor Player is a single-activity Android app (Kotlin, Jetpack Compose, Material 3, Media3 1.4.1, Room 2.7.0) with an offline-first data layer and an on-device-only privacy model.
+Noor Player is a single-activity Android app (Kotlin, Jetpack Compose, Material 3, Media3 1.5.0, Room 2.7.0) with an offline-first data layer and an on-device-only privacy model.
 
 ```
 NoorApplication (Application, ImageLoaderFactory, owns AppContainer)
@@ -58,6 +58,16 @@ NoorApplication (Application, ImageLoaderFactory, owns AppContainer)
 - While the vault screen is open the window uses `FLAG_SECURE`; vault locks on `ON_STOP`.
 - Deletion on Android 11+ uses `MediaStore.createDeleteRequest` and updates Room only after `RESULT_OK`.
 - Release updates: mandatory `.sha256`, package name, newer version code/name, non-debuggable, certificate digest match.
+
+## Phase 4 architecture (implemented)
+- **FFmpeg**: `org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1` is bundled with Media3 1.5.0; `PlaybackService` maps `FFMPEG` to `EXTENSION_RENDERER_MODE_PREFER`, `HW+` to `EXTENSION_RENDERER_MODE_ON`, `HW`/`SW` keep default selection. ProGuard keeps `androidx.media3.decoder.ffmpeg.**`, `com.hierynomus.**`, `net.engio.mbassy.**`, `org.slf4j.**` and BouncyCastle.
+- **Audio pipeline**: `DefaultAudioSink` receives `arrayOf<AudioProcessor>(dspProcessor, delayProcessor)`. `TenBandEqualizerProcessor` now includes a +/-12 dB preamp and tanh soft limiter; `AudioDelayProcessor` adds +/-5000 ms sync offset (positive primes with silence, negative drops leading bytes). `BassBoost`/`Virtualizer` AudioEffects attach to the ExoPlayer audio session. Pitch/speed travel together via `SET_PLAYBACK_PARAMS` -> `PlaybackParameters(speed, pitch)`.
+- **Video controls**: `VideoPlayerActivityScreen` adds a multi-touch transform gesture (1.0-4.0x zoom, clamped pan, single-finger pan only while zoomed) with a tappable zoom pill; frame capture tries `PixelCopy` on API 26+ and falls back to `MediaMetadataRetriever`, writing PNG through MediaStore into `Pictures/NoorPlayer`. Auto frame rate matching uses `ExoPlayer.setVideoChangeFrameRateStrategy` (`ONLY_IF_SEAMLESS` by default) persisted in `noor_playback_prefs`.
+- **LAN/NAS**: `data/network/NetworkModels.kt` (URL validation/normalisation + SMB URL parsing), `NetworkServerStore.kt` (SharedPreferences `noor_network_servers`, passwords AES-GCM encrypted via `VaultCrypto`, excluded from Room and JSON backups), `WebDavClient.kt` (OkHttp PROPFIND + XXE-hardened DOM parser), `SmbClient.kt` (smbj 0.14.0 listing/URL builder), `SmbDataSource.kt` (seekable Media3 `BaseDataSource` + `NoorDataSourceFactory` routing smb:// to SMB, http(s):// to OkHttp with registry-based Basic auth, everything else to `DefaultDataSource`). `PlaybackService` sets `DefaultMediaSourceFactory(NoorDataSourceFactory(this))` and loads bookmarks into the in-memory credential registry on start.
+- **Queue**: `PlayerViewModel` adds `moveQueueItem`, `removeFromQueue` and `saveQueueAsPlaylist` (Room playlist via `MediaRepository.createPlaylist`/`addToPlaylist`); `NowPlayingScreen` queue panel exposes move up/down, remove and a save-playlist dialog.
+- **R8 CI gate**: `app/build.gradle.kts` defines a CI-only `releaseCheck` build type (`initWith(release)`, `isDebuggable = false`, debug signing) assembled by `.github/workflows/android-ci.yml` (`assembleReleaseCheck`) with mapping/APK artifacts uploaded.
+- **Tests**: `AudioDelayProcessorTest`, `WebDavClientTest` (PROPFIND parsing, href resolution, URL/SMB validation, Basic auth, credential registry), extended `TenBandEqualizerTest` (preamp/softClip/bypass) and `BackupCodecTest` (LAN/NAS credentials excluded from export/import).
+- **Non-negotiables preserved**: `applicationId`/namespace `com.tahadeab.noorplayer`, Room DB `mx_player_db`, no Room schema change in Phase 4, existing test tags and EN/AR string parity.
 
 ## Phase 2 notes
 - `SettingsScreen` still instantiates a local `UpdateManager`; switch its update card to `SettingsViewModel` state/methods for full single-source updates.

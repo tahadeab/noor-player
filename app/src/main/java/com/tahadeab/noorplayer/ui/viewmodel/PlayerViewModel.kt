@@ -214,6 +214,11 @@ class PlayerViewModel(
             applyBoostToController(c, _volumePercent.value)
             applyDecoderToController(c, _decoderType.value)
             applySkipSilenceToController(c, _skipSilenceEnabled.value)
+            applyPlaybackParamsToController(c)
+            applyAudioDelayToController(c, _audioDelayMs.value)
+            applyBassBoostToController(c, _bassBoostStrength.value)
+            applyVirtualizerToController(c, _virtualizerStrength.value)
+            applyAutoFrameRateToController(c, _autoFrameRate.value)
             pendingPlay?.let { pending ->
                 pendingPlay = null
                 startPlaybackOnController(c, pending.item, pending.startPosMs)
@@ -244,11 +249,15 @@ class PlayerViewModel(
         c.setMediaItem(mediaItemFor(item))
         c.prepare()
         if (startPosMs > 0L) c.seekTo(startPosMs)
-        c.setPlaybackSpeed(_playbackSpeed.value)
+        applyPlaybackParamsToController(c)
         applyBoostToController(c, _volumePercent.value)
         applyEqToController(c)
         applyDecoderToController(c, _decoderType.value)
         applySkipSilenceToController(c, _skipSilenceEnabled.value)
+        applyAudioDelayToController(c, _audioDelayMs.value)
+        applyBassBoostToController(c, _bassBoostStrength.value)
+        applyVirtualizerToController(c, _virtualizerStrength.value)
+        applyAutoFrameRateToController(c, _autoFrameRate.value)
         c.play()
     }
 
@@ -264,6 +273,7 @@ class PlayerViewModel(
             val args = Bundle().apply {
                 putBoolean(PlaybackService.KEY_EQ_ENABLED, _equalizerEnabled.value)
                 putFloatArray(PlaybackService.KEY_EQ_GAINS, _equalizerGainsDb.value)
+                putFloat(PlaybackService.KEY_EQ_PREAMP, _equalizerPreampDb.value)
             }
             c.sendCustomCommand(SessionCommand(PlaybackService.COMMAND_SET_EQ, Bundle.EMPTY), args)
         }
@@ -286,13 +296,100 @@ class PlayerViewModel(
         }
     }
 
-    /** Applies real 10-band DSP equalizer gains (dB) to the active audio pipeline. */
-    fun setEqualizer(enabled: Boolean, gainsDb: FloatArray) {
+    private fun applyPlaybackParamsToController(c: MediaController) {
+        runCatching {
+            val args = Bundle().apply {
+                putFloat(PlaybackService.KEY_PLAYBACK_SPEED, _playbackSpeed.value)
+                putFloat(PlaybackService.KEY_PLAYBACK_PITCH, _playbackPitch.value)
+            }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_PLAYBACK_PARAMS, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    private fun applyAudioDelayToController(c: MediaController, delayMs: Int) {
+        runCatching {
+            val args = Bundle().apply { putInt(PlaybackService.KEY_AUDIO_DELAY_MS, delayMs) }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_AUDIO_DELAY, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    private fun applyBassBoostToController(c: MediaController, strength: Int) {
+        runCatching {
+            val args = Bundle().apply { putInt(PlaybackService.KEY_STRENGTH, strength) }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_BASS_BOOST, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    private fun applyVirtualizerToController(c: MediaController, strength: Int) {
+        runCatching {
+            val args = Bundle().apply { putInt(PlaybackService.KEY_STRENGTH, strength) }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_VIRTUALIZER, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    private fun applyAutoFrameRateToController(c: MediaController, enabled: Boolean) {
+        runCatching {
+            val args = Bundle().apply { putBoolean(PlaybackService.KEY_AUTO_FRAME_RATE, enabled) }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_AUTO_FRAME_RATE, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    /** Applies real 10-band DSP equalizer gains (dB) + preamp to the active audio pipeline. */
+    fun setEqualizer(enabled: Boolean, gainsDb: FloatArray, preampDb: Float = _equalizerPreampDb.value) {
         _equalizerEnabled.value = enabled
+        _equalizerPreampDb.value = preampDb.coerceIn(-12f, 12f)
         _equalizerGainsDb.value = FloatArray(Biquad.BAND_COUNT) { index ->
             gainsDb.getOrElse(index) { 0f }.coerceIn(-12f, 12f)
         }
         _controller.value?.let { applyEqToController(it) }
+    }
+
+    fun setEqualizerPreamp(preampDb: Float) {
+        _equalizerPreampDb.value = preampDb.coerceIn(-12f, 12f)
+        _controller.value?.let { applyEqToController(it) }
+    }
+
+    fun setBassBoostStrength(strength: Int) {
+        val clamped = strength.coerceIn(0, 1000)
+        _bassBoostStrength.value = clamped
+        _controller.value?.let { applyBassBoostToController(it, clamped) }
+    }
+
+    fun setVirtualizerStrength(strength: Int) {
+        val clamped = strength.coerceIn(0, 1000)
+        _virtualizerStrength.value = clamped
+        _controller.value?.let { applyVirtualizerToController(it, clamped) }
+    }
+
+    fun setAudioDelay(ms: Int) {
+        val clamped = ms.coerceIn(-5000, 5000)
+        _audioDelayMs.value = clamped
+        _controller.value?.let { applyAudioDelayToController(it, clamped) }
+    }
+
+    fun adjustAudioDelayBy(deltaMs: Int) {
+        setAudioDelay(_audioDelayMs.value + deltaMs)
+    }
+
+    fun setAutoFrameRate(enabled: Boolean) {
+        _autoFrameRate.value = enabled
+        playbackPrefs.edit().putBoolean("auto_frame_rate", enabled).apply()
+        _controller.value?.let { applyAutoFrameRateToController(it, enabled) }
     }
 
     override fun onCleared() {
@@ -346,6 +443,37 @@ class PlayerViewModel(
         _queue.value = emptyList()
     }
 
+    /** Moves a queued item from [from] to [to] (bounds-checked). */
+    fun moveQueueItem(from: Int, to: Int) {
+        val list = _queue.value.toMutableList()
+        if (from !in list.indices || to !in list.indices || from == to) return
+        val item = list.removeAt(from)
+        list.add(to, item)
+        _queue.value = list
+    }
+
+    fun removeFromQueue(item: MediaItemEntity) {
+        _queue.value = _queue.value.filterNot { it.id == item.id }
+    }
+
+    /** Saves the current Up Next queue as a named playlist (persisted in Room). */
+    fun saveQueueAsPlaylist(name: String, onResult: (Boolean) -> Unit = {}) {
+        val items = _queue.value
+        if (items.isEmpty() || name.isBlank()) {
+            onResult(false)
+            return
+        }
+        viewModelScope.launch {
+            val playlistId = repository.createPlaylist(name)
+            if (playlistId <= 0L) {
+                onResult(false)
+                return@launch
+            }
+            items.forEach { item -> repository.addToPlaylist(playlistId, item.id) }
+            onResult(true)
+        }
+    }
+
     /** Plays an item chosen from the Up Next queue and removes it from the queue. */
     fun playQueued(item: MediaItemEntity) {
         _queue.value = _queue.value.filterNot { it.id == item.id }
@@ -389,6 +517,9 @@ class PlayerViewModel(
 
     private val _playbackSpeed = MutableStateFlow(1.0f)
     val playbackSpeed: StateFlow<Float> = _playbackSpeed.asStateFlow()
+
+    private val _playbackPitch = MutableStateFlow(1.0f)
+    val playbackPitch: StateFlow<Float> = _playbackPitch.asStateFlow()
 
     private var lastPersistAtMs = 0L
 
@@ -440,12 +571,27 @@ class PlayerViewModel(
     private val _equalizerGainsDb = MutableStateFlow(FloatArray(Biquad.BAND_COUNT))
     val equalizerGainsDb: StateFlow<FloatArray> = _equalizerGainsDb.asStateFlow()
 
+    private val _equalizerPreampDb = MutableStateFlow(0f)
+    val equalizerPreampDb: StateFlow<Float> = _equalizerPreampDb.asStateFlow()
+
+    private val _bassBoostStrength = MutableStateFlow(0)
+    val bassBoostStrength: StateFlow<Int> = _bassBoostStrength.asStateFlow()
+
+    private val _virtualizerStrength = MutableStateFlow(0)
+    val virtualizerStrength: StateFlow<Int> = _virtualizerStrength.asStateFlow()
+
+    private val _audioDelayMs = MutableStateFlow(0)
+    val audioDelayMs: StateFlow<Int> = _audioDelayMs.asStateFlow()
+
     // Phase 3: Skip silence, A-B loop, sleep timer.
     private val playbackPrefs = getApplication<Application>()
         .getSharedPreferences("noor_playback_prefs", Context.MODE_PRIVATE)
 
     private val _skipSilenceEnabled = MutableStateFlow(playbackPrefs.getBoolean("skip_silence", false))
     val skipSilenceEnabled: StateFlow<Boolean> = _skipSilenceEnabled.asStateFlow()
+
+    private val _autoFrameRate = MutableStateFlow(playbackPrefs.getBoolean("auto_frame_rate", true))
+    val autoFrameRate: StateFlow<Boolean> = _autoFrameRate.asStateFlow()
 
     fun setSkipSilenceEnabled(enabled: Boolean) {
         _skipSilenceEnabled.value = enabled
@@ -679,8 +825,13 @@ class PlayerViewModel(
     }
 
     fun setPlaybackSpeed(speed: Float) {
-        _playbackSpeed.value = speed
-        _controller.value?.setPlaybackSpeed(speed)
+        _playbackSpeed.value = speed.coerceIn(0.25f, 3.0f)
+        _controller.value?.let { applyPlaybackParamsToController(it) }
+    }
+
+    fun setPlaybackPitch(pitch: Float) {
+        _playbackPitch.value = pitch.coerceIn(0.5f, 2.0f)
+        _controller.value?.let { applyPlaybackParamsToController(it) }
     }
 
     fun setDecoderType(decoder: DecoderType) {

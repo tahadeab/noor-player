@@ -97,6 +97,16 @@ Last updated: 2027-01-01
 - **Strings**: 20 new EN/AR keys added in lockstep (`decoder_ffmpeg_*`, `player_skip_silence*`, `player_ab_loop`, `ab_loop_*`, `sleep_timer*`); parity check reports `missing keys: []`. All existing test tags and Phase 1/2 features preserved; `applicationId`/namespace and `mx_player_db` unchanged, no Room migration required.
 - Verification: GitHub Actions Android CI run `53092546317` on `52cf003` = success (`assembleDebug` + full `testDebugUnitTest`, zero regressions).
 
+## Phase 4 delivered
+- **Real prebuilt FFmpeg decoder**: Media3 upgraded to 1.5.0 and `org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1` bundled; `PlaybackService` maps FFMPEG -> `EXTENSION_RENDERER_MODE_PREFER`, HW+ -> `EXTENSION_RENDERER_MODE_ON`; `FfmpegDecoderSupportTest` now asserts `isAvailable()` is true; ProGuard keep rules added for the FFmpeg extension, smbj, mbassy, slf4j and BouncyCastle.
+- **Pro video tools**: pinch-to-zoom + pan (1.0-4.0x with clamped pan, single-finger pan while zoomed, zoom reset pill and menu item) in `VideoPlayerActivityScreen`/`VideoPlayerOverlay`; frame capture (PixelCopy API 26+ with MediaMetadataRetriever fallback, PNG via MediaStore into `Pictures/NoorPlayer`, toast feedback); audio delay +/-5000 ms in 50 ms steps via `AudioDelayProcessor` in the Media3 audio sink and tracks sheet controls; Auto Frame Rate Matching toggle in Settings (default on, persisted in `noor_playback_prefs`, `ExoPlayer.setVideoChangeFrameRateStrategy`).
+- **Pro audio tools**: preamp +/-12 dB plus tanh soft-clip limiter in `TenBandEqualizer`/`TenBandEqualizerProcessor` and `EqualizerSheet`; `BassBoost` and `Virtualizer` AudioEffects attached to the player audio session with sheet sliders; pitch 0.5-2.0x via `PlaybackParameters(speed, pitch)` custom session command and speed sheet slider; queue move up/down, remove item and save queue as named Room playlist in Now Playing.
+- **LAN/NAS streaming**: `data/network/*` with `WebDavClient` (OkHttp PROPFIND + XXE-hardened parser), `SmbClient` (smbj 0.14.0), seekable `SmbDataSource` + `NoorDataSourceFactory` wired into `PlaybackService`, Keystore-encrypted server bookmarks (`NetworkServerStore`, excluded from JSON backups), and a LAN/NAS section in Streams to add/edit/delete servers and browse WebDAV/SMB folders with playback.
+- **CI R8 verification**: `releaseCheck` build type in `app/build.gradle.kts` and an `assembleReleaseCheck` step in Android CI uploading mapping and APK artifacts.
+- **Strings**: all new EN/AR keys added in lockstep; parity check `missing keys: []`; no Room schema change and no existing test tags changed.
+- **Tests**: `AudioDelayProcessorTest`, `WebDavClientTest`, extended `TenBandEqualizerTest` and `BackupCodecTest`.
+- **Docs**: `SUPPORTED_FORMATS.md`, `FEATURE_MATRIX.md`, `ARCHITECTURE.md`, `EXECUTION_STATE.md` updated.
+
 ## Blocked / pending manual verification
 - No local JDK/Android SDK/emulator: all compile/test verification is via GitHub Actions only.
 - Physical device tests pending: Samsung SM-N970U (API 31) and Galaxy Tab S8 — hardware/software decoder switching, HDR, Keystore vault streaming, biometrics (not yet implemented), DLNA cast, PIP, background playback.
@@ -106,5 +116,5 @@ Last updated: 2027-01-01
 
 ## Next
 1. Physical-device verification pass on Samsung SM-N970U (API 31) and Galaxy Tab S8 (10-band EQ audio output, skip silence, A-B loop tightness, sleep timer, RTL Arabic layouts, player controls, PiP, background audio).
-2. Decide whether to ship an NDK-built optional Media3 FFmpeg extension flavor (current build detects it when present but does not bundle it).
+2. Phase 5: on-device AI Whisper/transcripts runtime, Android Auto/TV surfaces, home screen widget.
 3. Review open Dependabot PRs #10/#11 and prepare the next signed release.

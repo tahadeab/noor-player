@@ -40,6 +40,8 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
       - name: Run unit tests
         run: gradle testDebugUnitTest --no-daemon --stacktrace
+      - name: Verify R8 minified build
+        run: gradle assembleReleaseCheck --no-daemon --stacktrace
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -53,5 +55,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: noor-player-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: |
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/releaseCheck/*.apk
           if-no-files-found: error
+      - name: Upload R8 mapping
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noor-player-r8-mapping
+          path: app/build/outputs/mapping/releaseCheck/
+          if-no-files-found: ignore

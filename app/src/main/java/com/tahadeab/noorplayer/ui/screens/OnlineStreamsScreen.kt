@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.ui.components.NetworkServersSection
 import com.tahadeab.noorplayer.ui.components.NoorBadge
 
 /**
@@ -51,7 +52,8 @@ fun OnlineStreamsScreen(
     streams: List<MediaItemEntity>,
     onPlayStream: (MediaItemEntity) -> Unit,
     onRemoveStream: (MediaItemEntity) -> Unit,
-    onOpenNetworkStreamDialog: () -> Unit
+    onOpenNetworkStreamDialog: () -> Unit,
+    onPlayUrl: (String, String) -> Unit = { _, _ -> }
 ) {
     LazyColumn(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 28.dp),
@@ -130,6 +132,10 @@ fun OnlineStreamsScreen(
                     }
                 }
             }
+        }
+
+        item {
+            NetworkServersSection(onPlayUrl = onPlayUrl)
         }
 
         if (streams.isEmpty()) {

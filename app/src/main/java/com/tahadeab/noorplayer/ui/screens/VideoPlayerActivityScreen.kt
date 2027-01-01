@@ -1,17 +1,33 @@
 package com.tahadeab.noorplayer.ui.screens
 
 import android.app.Activity
+import android.content.ContentValues
 import android.content.Context
 import android.content.ContextWrapper
+import android.graphics.Bitmap
 import android.media.AudioManager
+import android.media.MediaMetadataRetriever
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.view.PixelCopy
+import android.view.SurfaceView
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -30,17 +46,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -65,8 +86,50 @@ import com.tahadeab.noorplayer.playback.TimelinePreviewCache
 import com.tahadeab.noorplayer.ui.components.GestureHUDOverlay
 import com.tahadeab.noorplayer.ui.components.SubtitleViewOverlay
 import com.tahadeab.noorplayer.ui.components.VideoPlayerOverlay
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.math.roundToInt
+
+private fun saveBitmapToGallery(context: Context, bitmap: Bitmap, title: String): Boolean = runCatching {
+    val cleanName = title.substringBeforeLast('.').replace(Regex("[^A-Za-z0-9_\\- ]"), "_").trim()
+        .ifBlank { "frame" }.take(40)
+    val fileName = "${cleanName}_${System.currentTimeMillis()}.png"
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+        put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+        put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/NoorPlayer")
+        } else {
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "NoorPlayer")
+            if (!dir.exists()) dir.mkdirs()
+            put(MediaStore.Images.Media.DATA, File(dir, fileName).absolutePath)
+        }
+    }
+    val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return@runCatching false
+    resolver.openOutputStream(uri)?.use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) } ?: false
+}.getOrDefault(false)
+
+private fun captureFrameFallback(context: Context, uriString: String, positionMs: Long): Bitmap? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        when {
+            uriString.startsWith("content://") || uriString.startsWith("android.resource://") ->
+                retriever.setDataSource(context, android.net.Uri.parse(uriString))
+            uriString.startsWith("file://") -> retriever.setDataSource(android.net.Uri.parse(uriString).path)
+            uriString.contains("://") -> retriever.setDataSource(uriString, emptyMap())
+            else -> retriever.setDataSource(uriString)
+        }
+        retriever.getFrameAtTime(positionMs * 1000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+    } catch (e: Exception) {
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
@@ -132,6 +195,7 @@ fun VideoPlayerActivityScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val audioManager = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val safeDurationMs = durationMs.coerceAtLeast(1000L)
     val previewCache = remember(mediaItem.uri) { TimelinePreviewCache(context, mediaItem.uri) }
@@ -142,6 +206,10 @@ fun VideoPlayerActivityScreen(
     var isOverlayVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isScrubbing by remember { mutableStateOf(false) }
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
+    var zoomScale by remember { mutableFloatStateOf(1f) }
+    var panX by remember { mutableFloatStateOf(0f) }
+    var panY by remember { mutableFloatStateOf(0f) }
 
     // HUD temporary state
     var hudBrightness by remember { mutableStateOf<Float?>(null) }
@@ -163,6 +231,9 @@ fun VideoPlayerActivityScreen(
     }
 
     LaunchedEffect(mediaItem.id) {
+        zoomScale = 1f
+        panX = 0f
+        panY = 0f
         if (currentPositionMs > 1000L) {
             resumedBannerText = context.getString(R.string.player_resumed_from, formatTime(currentPositionMs))
             delay(3200)
@@ -247,11 +318,92 @@ fun VideoPlayerActivityScreen(
         else -> 0f // AspectRatioFrameLayout.ASPECT_RATIO_UNSET
     }
 
+    fun reportCapture(saved: Boolean) {
+        Toast.makeText(
+            context,
+            context.getString(if (saved) R.string.frame_capture_saved else R.string.frame_capture_failed),
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
+    fun saveCaptured(bitmap: Bitmap) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { saveBitmapToGallery(context, bitmap, mediaItem.title) }
+            reportCapture(ok)
+        }
+    }
+
+    fun captureFallback(pos: Long) {
+        val fallbackBitmap = captureFrameFallback(context, mediaItem.uri, pos)
+        if (fallbackBitmap != null) {
+            saveCaptured(fallbackBitmap)
+        } else {
+            reportCapture(false)
+        }
+    }
+
+    fun captureCurrentFrame() {
+        val pos = currentPositionMs.coerceAtLeast(0L)
+        val view = playerView
+        val surface = view?.videoSurfaceView
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && view != null &&
+            surface is SurfaceView && view.width > 0 && view.height > 0
+        ) {
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            val handler = Handler(Looper.getMainLooper())
+            runCatching {
+                PixelCopy.request(surface, bitmap, { result ->
+                    if (result == PixelCopy.SUCCESS) {
+                        saveCaptured(bitmap)
+                    } else {
+                        runCatching { bitmap.recycle() }
+                        captureFallback(pos)
+                    }
+                }, handler)
+            }.onFailure {
+                runCatching { bitmap.recycle() }
+                captureFallback(pos)
+            }
+        } else {
+            captureFallback(pos)
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
             .testTag("full_video_player_container")
+            .pointerInput(isScreenLocked) {
+                if (isScreenLocked) return@pointerInput
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var multiTouch = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val pressedCount = event.changes.count { it.pressed }
+                        if (pressedCount >= 2) {
+                            multiTouch = true
+                            val zoomChange = event.calculateZoom()
+                            val panChange = event.calculatePan()
+                            val newScale = (zoomScale * zoomChange).coerceIn(1f, 4f)
+                            zoomScale = newScale
+                            if (newScale > 1f) {
+                                val maxPanX = size.width * (newScale - 1f) / 2f
+                                val maxPanY = size.height * (newScale - 1f) / 2f
+                                panX = (panX + panChange.x).coerceIn(-maxPanX, maxPanX)
+                                panY = (panY + panChange.y).coerceIn(-maxPanY, maxPanY)
+                            } else {
+                                panX = 0f
+                                panY = 0f
+                            }
+                            event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        } else if (multiTouch || pressedCount == 0) {
+                            break
+                        }
+                    }
+                }
+            }
             .pointerInput(isScreenLocked) {
                 if (isScreenLocked) {
                     detectTapGestures(onTap = { isOverlayVisible = !isOverlayVisible })
@@ -320,6 +472,13 @@ fun VideoPlayerActivityScreen(
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
+                        if (zoomScale > 1.01f) {
+                            val maxPanX = size.width * (zoomScale - 1f) / 2f
+                            val maxPanY = size.height * (zoomScale - 1f) / 2f
+                            panX = (panX + dragAmount.x).coerceIn(-maxPanX, maxPanX)
+                            panY = (panY + dragAmount.y).coerceIn(-maxPanY, maxPanY)
+                            return@detectDragGestures
+                        }
                         val screenWidth = size.width
                         accumulatedDx += dragAmount.x
                         accumulatedDy += dragAmount.y
@@ -384,7 +543,7 @@ fun VideoPlayerActivityScreen(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                     )
-                }
+                }.also { playerView = it }
             },
             update = { view ->
                 if (view.player !== player) view.player = player
@@ -392,8 +551,43 @@ fun VideoPlayerActivityScreen(
                 view.findViewById<AspectRatioFrameLayout>(androidx.media3.ui.R.id.exo_content_frame)
                     ?.setAspectRatio(forcedAspectRatio)
             },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    scaleX = zoomScale
+                    scaleY = zoomScale
+                    translationX = panX
+                    translationY = panY
+                }
         )
+
+        if (zoomScale > 1.01f && !inPipMode) {
+            Surface(
+                color = Color.Black.copy(alpha = 0.65f),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable {
+                        zoomScale = 1f
+                        panX = 0f
+                        panY = 0f
+                    }
+                    .testTag("zoom_reset_pill")
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.player_zoom_reset_value,
+                        String.format(java.util.Locale.US, "%.1fx", zoomScale)
+                    ),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                )
+            }
+        }
 
         // Subtitles
         SubtitleViewOverlay(
@@ -567,6 +761,13 @@ fun VideoPlayerActivityScreen(
             sleepTimerRemainingMs = sleepTimerRemainingMs,
             sleepTimerEndOfTrack = sleepTimerEndOfTrack,
             onOpenSleepTimer = onOpenSleepTimer,
+            zoomScale = zoomScale,
+            onResetZoom = {
+                zoomScale = 1f
+                panX = 0f
+                panY = 0f
+            },
+            onCaptureFrame = { captureCurrentFrame() },
             onBack = onBack,
             formatTime = formatTime
         )

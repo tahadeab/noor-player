@@ -59,3 +59,19 @@
 -dontwarn okio.**
 -dontwarn javax.annotation.**
 -keep class okhttp3.** { *; }
+
+# --- Media3 FFmpeg extension (Jellyfin prebuilt) & JNI ---
+-keep class androidx.media3.decoder.ffmpeg.** { *; }
+-keepclasseswithmembernames class * { native <methods>; }
+
+# --- Jellyfin Media3 FFmpeg / SMBJ (SMB2/3) ---
+-dontwarn org.slf4j.**
+-dontwarn org.bouncycastle.**
+-dontwarn net.engio.mbassy.**
+-dontwarn javax.naming.**
+-dontwarn javax.security.**
+-dontwarn com.hierynomus.**
+-keep class com.hierynomus.** { *; }
+-keep class net.engio.mbassy.** { *; }
+-keep class org.slf4j.** { *; }
+-keep class org.bouncycastle.jce.provider.BouncyCastleProvider { *; }

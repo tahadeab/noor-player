@@ -11,6 +11,7 @@ import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.tanh
 
 /**
  * Pure Kotlin 10-band peaking equalizer DSP used by the Media3 audio pipeline.
@@ -67,13 +68,22 @@ object Biquad {
         val den = kotlin.math.sqrt(denReal * denReal + denImag * denImag)
         return if (den == 0.0) 0.0 else num / den
     }
+
+    /** Linear preamp gain for a dB value (-12..+12 dB). */
+    fun preampLinear(preampDb: Double): Float =
+        10.0.pow(preampDb.coerceIn(-24.0, 24.0) / 20.0).toFloat()
+
+    /** Soft-clipping tanh limiter on a normalised sample (-1..1) to prevent harsh digital clipping. */
+    fun softClip(sample: Float): Float = tanh(sample.toDouble()).toFloat()
 }
 
 /**
- * Media3 [AudioProcessor] applying the 10-band equalizer to 16-bit PCM mono/stereo audio.
+ * Media3 [AudioProcessor] applying the 10-band equalizer + preamp + soft limiter to 16-bit PCM
+ * mono/stereo audio.
  *
- * The processor is installed once in the player's audio sink; gain/enable updates are applied
- * lock-free on the next audio buffer so the user can drag sliders without rebuilding the player.
+ * The processor is installed once in the player's audio sink; gain/preamp/enable updates are
+ * applied lock-free on the next audio buffer so the user can drag sliders without rebuilding the
+ * player. Unsupported encodings/formats are bypassed.
  */
 @OptIn(UnstableApi::class)
 class TenBandEqualizerProcessor : BaseAudioProcessor() {
@@ -84,8 +94,12 @@ class TenBandEqualizerProcessor : BaseAudioProcessor() {
     @Volatile
     private var gainsDb: FloatArray = FloatArray(Biquad.BAND_COUNT)
 
+    @Volatile
+    private var preampDb: Float = 0f
+
     private var appliedEnabled: Boolean = true
     private var appliedGains: FloatArray = FloatArray(Biquad.BAND_COUNT)
+    private var appliedPreampDb: Float = 0f
     private var sampleRateHz: Int = 48000
     private var channelCount: Int = 2
     private var coefficients: Array<FloatArray> = Array(Biquad.BAND_COUNT) {
@@ -93,12 +107,13 @@ class TenBandEqualizerProcessor : BaseAudioProcessor() {
     }
     private var filterStates: Array<FloatArray> = Array(Biquad.BAND_COUNT * 2) { FloatArray(4) }
 
-    fun update(enabled: Boolean, gainsDb: FloatArray) {
+    fun update(enabled: Boolean, gainsDb: FloatArray, preampDb: Float = 0f) {
         val normalized = FloatArray(Biquad.BAND_COUNT) { index ->
             gainsDb.getOrElse(index) { 0f }.coerceIn(-12f, 12f)
         }
         this.enabled = enabled
         this.gainsDb = normalized
+        this.preampDb = preampDb.coerceIn(-12f, 12f)
     }
 
     override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
@@ -117,13 +132,16 @@ class TenBandEqualizerProcessor : BaseAudioProcessor() {
     override fun onReset() {
         appliedEnabled = true
         appliedGains = FloatArray(Biquad.BAND_COUNT)
+        appliedPreampDb = 0f
     }
 
     private fun rebuildFilters() {
         appliedEnabled = enabled
+        appliedPreampDb = preampDb
         appliedGains = gainsDb.copyOf()
         if (!appliedEnabled) {
             appliedGains = FloatArray(Biquad.BAND_COUNT)
+            appliedPreampDb = 0f
         }
         coefficients = Array(Biquad.BAND_COUNT) { band ->
             val gain = appliedGains[band].toDouble()
@@ -139,11 +157,14 @@ class TenBandEqualizerProcessor : BaseAudioProcessor() {
     override fun queueInput(inputBuffer: ByteBuffer) {
         val size = inputBuffer.remaining()
         if (size <= 0) return
-        val gainsChanged = enabled != appliedEnabled || !gainsDb.contentEquals(appliedGains)
+        val gainsChanged = enabled != appliedEnabled ||
+            preampDb != appliedPreampDb ||
+            !gainsDb.contentEquals(appliedGains)
         if (gainsChanged) rebuildFilters()
 
         val output = replaceOutputBuffer(size)
-        val bypass = !appliedEnabled || appliedGains.all { it == 0f }
+        val bypass = !appliedEnabled ||
+            (appliedPreampDb == 0f && appliedGains.all { it == 0f })
         if (bypass) {
             val dup = inputBuffer.duplicate()
             output.put(dup)
@@ -152,6 +173,8 @@ class TenBandEqualizerProcessor : BaseAudioProcessor() {
             return
         }
 
+        val preampLinear = Biquad.preampLinear(appliedPreampDb.toDouble())
+        val needsProcessing = !bypass
         val source = inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN)
         val target = output.order(ByteOrder.LITTLE_ENDIAN)
         val sampleCount = size / 2
@@ -159,16 +182,23 @@ class TenBandEqualizerProcessor : BaseAudioProcessor() {
         while (sampleIndex < sampleCount) {
             val channel = sampleIndex % channelCount
             var sample = source.short.toFloat()
-            for (band in 0 until Biquad.BAND_COUNT) {
-                val c = coefficients[band]
-                val state = filterStates[band * channelCount + channel]
-                val y = c[0] * sample + c[1] * state[0] + c[2] * state[1] -
-                    c[3] * state[2] - c[4] * state[3]
-                state[1] = state[0]
-                state[0] = sample
-                state[3] = state[2]
-                state[2] = y
-                sample = y
+            if (needsProcessing) {
+                // Preamp before the biquad cascade.
+                sample *= preampLinear
+                for (band in 0 until Biquad.BAND_COUNT) {
+                    val c = coefficients[band]
+                    val state = filterStates[band * channelCount + channel]
+                    val y = c[0] * sample + c[1] * state[0] + c[2] * state[1] -
+                        c[3] * state[2] - c[4] * state[3]
+                    state[1] = state[0]
+                    state[0] = sample
+                    state[3] = state[2]
+                    state[2] = y
+                    sample = y
+                }
+                // Soft-clipping limiter prevents harsh digital clipping after boost.
+                val limited = Biquad.softClip(sample / 32768f) * 32767f
+                sample = limited
             }
             target.putShort(sample.roundToInt().coerceIn(-32768, 32767).toShort())
             sampleIndex++

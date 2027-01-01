@@ -62,7 +62,9 @@ private fun speedDescription(speed: Float): String = stringResource(
 fun PlaybackSpeedSheet(
     currentSpeed: Float,
     onSpeedSelected: (Float) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    currentPitch: Float = 1.0f,
+    onPitchSelected: (Float) -> Unit = {}
 ) {
     val speedPresets = listOf(0.25f, 0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f)
 
@@ -269,6 +271,75 @@ fun PlaybackSpeedSheet(
                         .testTag("increment_speed_button")
                 ) {
                     Icon(Icons.Default.Add, contentDescription = stringResource(R.string.speed_increase))
+                }
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.speed_pitch_label),
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = String.format("%.2fx", currentPitch),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.testTag("current_pitch_text_display")
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                IconButton(
+                    onClick = {
+                        val next = ((currentPitch - 0.05f).coerceAtLeast(0.5f) * 20).roundToInt() / 20f
+                        onPitchSelected(next)
+                    },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .testTag("decrement_pitch_button")
+                ) {
+                    Icon(Icons.Default.Remove, contentDescription = stringResource(R.string.speed_pitch_decrease))
+                }
+                Slider(
+                    value = currentPitch.coerceIn(0.5f, 2.0f),
+                    onValueChange = {
+                        val rounded = (it * 20).roundToInt() / 20f
+                        onPitchSelected(rounded)
+                    },
+                    valueRange = 0.5f..2.0f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 12.dp)
+                        .testTag("pitch_slider")
+                )
+                IconButton(
+                    onClick = {
+                        val next = ((currentPitch + 0.05f).coerceAtMost(2.0f) * 20).roundToInt() / 20f
+                        onPitchSelected(next)
+                    },
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .testTag("increment_pitch_button")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.speed_pitch_increase))
                 }
             }
 

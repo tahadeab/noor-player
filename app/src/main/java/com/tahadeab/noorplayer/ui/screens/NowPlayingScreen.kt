@@ -22,11 +22,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -42,9 +46,12 @@ import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
@@ -114,7 +121,10 @@ fun NowPlayingScreen(
     onCycleAbLoop: () -> Unit = {},
     sleepTimerRemainingMs: Long? = null,
     sleepTimerEndOfTrack: Boolean = false,
-    onOpenSleepTimer: () -> Unit = {}
+    onOpenSleepTimer: () -> Unit = {},
+    onMoveQueueItem: (Int, Int) -> Unit = { _, _ -> },
+    onRemoveQueueItem: (MediaItemEntity) -> Unit = {},
+    onSaveQueueAsPlaylist: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -122,6 +132,8 @@ fun NowPlayingScreen(
     var repeatMode by remember { mutableIntStateOf(0) } // 0 off, 1 all, 2 one
     var showLyrics by remember { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
+    var showSavePlaylistDialog by remember { mutableStateOf(false) }
+    var playlistNameInput by remember { mutableStateOf("") }
     var lrcDocument by remember(item.id) { mutableStateOf<LrcDocument?>(null) }
 
     val lrcPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -144,6 +156,46 @@ fun NowPlayingScreen(
     }
 
     BackHandler { onDismiss() }
+
+    if (showSavePlaylistDialog) {
+        AlertDialog(
+            onDismissRequest = { showSavePlaylistDialog = false },
+            title = { Text(stringResource(R.string.music_queue_save_playlist)) },
+            text = {
+                OutlinedTextField(
+                    value = playlistNameInput,
+                    onValueChange = { playlistNameInput = it },
+                    label = { Text(stringResource(R.string.music_queue_playlist_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("queue_playlist_name_field")
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val name = playlistNameInput.trim()
+                        if (name.isNotEmpty()) {
+                            onSaveQueueAsPlaylist(name)
+                            showSavePlaylistDialog = false
+                            playlistNameInput = ""
+                            showQueue = false
+                        }
+                    },
+                    enabled = playlistNameInput.isNotBlank(),
+                    modifier = Modifier.testTag("queue_playlist_save_confirm")
+                ) {
+                    Text(stringResource(R.string.save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showSavePlaylistDialog = false }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            }
+        )
+    }
 
     val currentIndex = audioFiles.indexOfFirst { it.id == item.id }
     fun pickAdjacent(delta: Int) {
@@ -577,6 +629,12 @@ fun NowPlayingScreen(
                             modifier = Modifier.weight(1f)
                         )
                         if (queue.isNotEmpty()) {
+                            TextButton(
+                                onClick = { showSavePlaylistDialog = true },
+                                modifier = Modifier.testTag("queue_save_playlist_button")
+                            ) {
+                                Text(stringResource(R.string.music_queue_save_playlist), fontSize = 12.sp)
+                            }
                             TextButton(onClick = onClearQueue) {
                                 Text(stringResource(R.string.music_queue_clear), fontSize = 12.sp)
                             }
@@ -591,7 +649,7 @@ fun NowPlayingScreen(
                         )
                     } else {
                         LazyColumn(modifier = Modifier.height(220.dp)) {
-                            items(queue, key = { it.id }) { queued ->
+                            itemsIndexed(queue, key = { _, queued -> queued.id }) { index, queued ->
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
@@ -630,6 +688,44 @@ fun NowPlayingScreen(
                                         fontSize = 11.sp,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                    IconButton(
+                                        onClick = { if (index > 0) onMoveQueueItem(index, index - 1) },
+                                        enabled = index > 0,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("queue_item_up_$index")
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.ArrowUpward,
+                                            contentDescription = stringResource(R.string.music_queue_move_up),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { if (index < queue.lastIndex) onMoveQueueItem(index, index + 1) },
+                                        enabled = index < queue.lastIndex,
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("queue_item_down_$index")
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.ArrowDownward,
+                                            contentDescription = stringResource(R.string.music_queue_move_down),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onRemoveQueueItem(queued) },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("queue_item_remove_$index")
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Delete,
+                                            contentDescription = stringResource(R.string.music_queue_remove),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                    }
                                 }
                             }
                         }

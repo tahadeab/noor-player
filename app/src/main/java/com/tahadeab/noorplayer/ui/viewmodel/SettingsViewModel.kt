@@ -55,6 +55,16 @@ class SettingsViewModel(
     private val _availableUpdate = MutableStateFlow<UpdateInfo?>(null)
     val availableUpdate: StateFlow<UpdateInfo?> = _availableUpdate.asStateFlow()
 
+    private val playbackPrefs = application.getSharedPreferences("noor_playback_prefs", android.content.Context.MODE_PRIVATE)
+
+    private val _autoFrameRate = MutableStateFlow(playbackPrefs.getBoolean("auto_frame_rate", true))
+    val autoFrameRate: StateFlow<Boolean> = _autoFrameRate.asStateFlow()
+
+    fun setAutoFrameRate(enabled: Boolean) {
+        _autoFrameRate.value = enabled
+        playbackPrefs.edit().putBoolean("auto_frame_rate", enabled).apply()
+    }
+
     fun setThemeMode(mode: MXThemeMode) {
         _themeMode.value = mode
         updateSettings { it.copy(themeMode = mode.name) }

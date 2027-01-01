@@ -39,3 +39,15 @@ Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pe
 | Study | Study Mode (notes, timestamps, focus) | ❌ | ❌ | Done M6: timestamped notes/bookmarks, seek, Markdown export (focus timer pending) |
 | AI | On-device optional AI (translation/summary) | ❌ | ❌ | M6: interfaces + model manager only; runtime not bundled (honestly disabled) |
 | Backup | Settings/vault backup & restore | ❌ | ❌ | Done M5: non-secret settings/streams/playlists/favorites JSON export/import; vault intentionally excluded |
+
+| Playback | Bundled FFmpeg audio decoder (Phase 4) | no | no | Done: org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1, FFMPEG mode prefers extension renderers, HW+ fallback, R8 keep rules |
+| Video tools | Pinch-to-zoom / pan (1.0-4.0x) + reset pill (Phase 4) | no | no | Done: multi-touch transform gesture, single-finger drag pans when zoomed, zoom pill and menu reset |
+| Video tools | Frame capture to gallery (Phase 4) | no | no | Done: PixelCopy (API 26+) with MediaMetadataRetriever fallback, PNG saved via MediaStore to Pictures/NoorPlayer |
+| Audio tools | Audio delay +/-5000 ms in 50 ms steps (Phase 4) | no | no | Done: AudioDelayProcessor in Media3 audio sink + tracks sheet controls |
+| Video tools | Auto frame rate matching toggle (Phase 4) | no | no | Done: default on, persisted in noor_playback_prefs, ExoPlayer.setVideoChangeFrameRateStrategy |
+| Audio tools | Preamp +/-12 dB + tanh soft limiter (Phase 4) | no | no | Done: Biquad.preampLinear/softClip in TenBandEqualizerProcessor + EqualizerSheet slider |
+| Audio tools | BassBoost + Virtualizer audio effects (Phase 4) | no | no | Done: Android AudioEffect attached to ExoPlayer audio session id + EqualizerSheet sliders |
+| Audio tools | Pitch 0.5-2.0x independent of speed (Phase 4) | no | no | Done: PlaybackParameters(speed, pitch) via custom session command + PlaybackSpeedSheet slider |
+| Queue | Move up/down, remove, save queue as named playlist (Phase 4) | no | no | Done: PlayerViewModel moveQueueItem/removeFromQueue/saveQueueAsPlaylist (Room playlist) + NowPlaying queue controls |
+| Streaming | LAN/NAS WebDAV + SMB browser with encrypted bookmarks (Phase 4) | no | no | Done: WebDavClient PROPFIND parser on OkHttp, smbj 0.14.0 SmbClient/SmbDataSource, NetworkServerStore Keystore-encrypted passwords, OnlineStreams LAN/NAS section |
+| CI/R8 | Release minification verification (Phase 4) | no | no | Done: releaseCheck buildType (non-debuggable, debug-signed) assembled in Android CI with mapping/APK artifacts |

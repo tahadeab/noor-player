@@ -48,6 +48,13 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug { signingConfig = signingConfigs.getByName("debugConfig") }
+    // CI-only minified build: proves R8 shrinking/resource shrinking pass without release keys.
+    create("releaseCheck") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debugConfig")
+      isDebuggable = false
+      matchingFallbacks += listOf("release")
+    }
   }
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
@@ -128,6 +135,8 @@ dependencies {
   implementation(libs.androidx.media3.exoplayer.dash)
   implementation(libs.androidx.media3.exoplayer.rtsp)
   implementation(libs.androidx.media3.exoplayer.rtmp)
+  implementation(libs.media3.ffmpeg.decoder)
+  implementation(libs.smbj)
   implementation(libs.androidx.biometric)
     // Uncomment to use Firestore:
   // implementation(libs.firebase.firestore)

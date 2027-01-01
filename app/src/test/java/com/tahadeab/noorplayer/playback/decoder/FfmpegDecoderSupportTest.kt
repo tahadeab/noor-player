@@ -29,9 +29,15 @@ class FfmpegDecoderSupportTest {
     }
 
     @Test
+    fun bundledFfmpegAudioRendererIsDetectedOnClasspath() {
+        assertTrue(FfmpegDecoderSupport.isAvailable())
+    }
+
+    @Test
     fun isAvailableIsStableAndCached() {
         val first = FfmpegDecoderSupport.isAvailable()
         val second = FfmpegDecoderSupport.isAvailable()
-        assertTrue(first == second)
+        assertTrue(first)
+        assertTrue(second)
     }
 }

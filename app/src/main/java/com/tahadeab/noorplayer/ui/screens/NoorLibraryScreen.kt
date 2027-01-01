@@ -81,6 +81,7 @@ fun NoorLibraryScreen(
     onPlayStream: (MediaItemEntity) -> Unit,
     onRemoveStream: (MediaItemEntity) -> Unit,
     onOpenNetworkStreamDialog: () -> Unit,
+    onPlayUrl: (String, String) -> Unit = { _, _ -> },
     onOpenVault: () -> Unit,
     onRequestPermission: () -> Unit,
     onRescan: () -> Unit,
@@ -132,7 +133,8 @@ fun NoorLibraryScreen(
                     streams = streams,
                     onPlayStream = onPlayStream,
                     onRemoveStream = onRemoveStream,
-                    onOpenNetworkStreamDialog = onOpenNetworkStreamDialog
+                    onOpenNetworkStreamDialog = onOpenNetworkStreamDialog,
+                    onPlayUrl = onPlayUrl
                 )
                 LibrarySection.FAVORITES -> {
                     if (favorites.isEmpty()) {

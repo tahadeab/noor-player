@@ -37,6 +37,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,8 +103,14 @@ fun EqualizerSheet(
     initialEnabled: Boolean,
     initialGainsDb: FloatArray,
     onPresetSelected: (String) -> Unit,
-    onEqChanged: (Boolean, FloatArray) -> Unit,
-    onDismiss: () -> Unit
+    onEqChanged: (Boolean, FloatArray, Float) -> Unit,
+    onDismiss: () -> Unit,
+    initialPreampDb: Float = 0f,
+    initialBassBoost: Int = 0,
+    initialVirtualizer: Int = 0,
+    onPreampChanged: (Float) -> Unit = {},
+    onBassBoostChanged: (Int) -> Unit = {},
+    onVirtualizerChanged: (Int) -> Unit = {}
 ) {
     var isEqEnabled by remember { mutableStateOf(initialEnabled) }
     var gains by remember {
@@ -112,17 +119,20 @@ fun EqualizerSheet(
             else FloatArray(EQ_BANDS)
         )
     }
+    var preampDb by remember { mutableStateOf(initialPreampDb.coerceIn(-12f, 12f)) }
+    var bassBoost by remember { mutableIntStateOf(initialBassBoost.coerceIn(0, 1000)) }
+    var virtualizer by remember { mutableIntStateOf(initialVirtualizer.coerceIn(0, 1000)) }
 
     fun updateGains(newGains: FloatArray) {
         gains = newGains
-        onEqChanged(isEqEnabled, newGains)
+        onEqChanged(isEqEnabled, newGains, preampDb)
     }
 
     fun applyPreset(preset: String) {
         onPresetSelected(preset)
         val target = eqPresetGains[preset] ?: FloatArray(EQ_BANDS)
         gains = target.copyOf()
-        onEqChanged(isEqEnabled, gains)
+        onEqChanged(isEqEnabled, gains, preampDb)
     }
 
     ModalBottomSheet(
@@ -179,7 +189,7 @@ fun EqualizerSheet(
                     checked = isEqEnabled,
                     onCheckedChange = { checked ->
                         isEqEnabled = checked
-                        onEqChanged(checked, gains)
+                        onEqChanged(checked, gains, preampDb)
                     },
                     colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.testTag("eq_toggle_switch")
@@ -324,6 +334,131 @@ fun EqualizerSheet(
                             selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         modifier = Modifier.testTag("eq_preset_$preset")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = surfaceVariant.copy(alpha = 0.3f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.eq_preamp_label),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = "${if (preampDb > 0) "+" else ""}${preampDb.roundToInt()} dB",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = preampDb,
+                        onValueChange = { newPreamp ->
+                            val rounded = newPreamp.roundToInt().toFloat().coerceIn(-12f, 12f)
+                            preampDb = rounded
+                            onPreampChanged(rounded)
+                            onEqChanged(isEqEnabled, gains, rounded)
+                        },
+                        valueRange = -12f..12f,
+                        enabled = isEqEnabled,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("eq_preamp_slider")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = surfaceVariant.copy(alpha = 0.3f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.eq_bass_boost_label),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.eq_value_percent, bassBoost / 10),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = bassBoost.toFloat(),
+                        onValueChange = { value ->
+                            val next = value.roundToInt().coerceIn(0, 1000)
+                            bassBoost = next
+                            onBassBoostChanged(next)
+                        },
+                        valueRange = 0f..1000f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("eq_bass_boost_slider")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Card(
+                colors = CardDefaults.cardColors(containerColor = surfaceVariant.copy(alpha = 0.3f)),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            stringResource(R.string.eq_virtualizer_label),
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Text(
+                            text = stringResource(R.string.eq_value_percent, virtualizer / 10),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Slider(
+                        value = virtualizer.toFloat(),
+                        onValueChange = { value ->
+                            val next = value.roundToInt().coerceIn(0, 1000)
+                            virtualizer = next
+                            onVirtualizerChanged(next)
+                        },
+                        valueRange = 0f..1000f,
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.primary,
+                            activeTrackColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("eq_virtualizer_slider")
                     )
                 }
             }
