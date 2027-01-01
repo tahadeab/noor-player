@@ -478,4 +478,24 @@
     <!-- Phase 2: video overlay quick controls -->
     <string name="player_rotate">Rotate screen</string>
     <string name="player_background_audio">Background audio play</string>
+    <!-- Phase 3: DSP, skip silence, A-B loop, sleep timer, FFmpeg -->
+    <string name="decoder_ffmpeg_title">FFmpeg (software)</string>
+    <string name="decoder_ffmpeg_desc">Media3 FFmpeg extension for formats unsupported by hardware codecs</string>
+    <string name="decoder_ffmpeg_unavailable">FFmpeg extension is not bundled in this build; falls back to software MediaCodec</string>
+    <string name="player_skip_silence">Skip silence</string>
+    <string name="player_skip_silence_on">Skip silence: on</string>
+    <string name="player_skip_silence_off">Skip silence: off</string>
+    <string name="player_ab_loop">A-B loop</string>
+    <string name="ab_loop_off">A-B loop: off</string>
+    <string name="ab_loop_set_a">A-B loop: set A</string>
+    <string name="ab_loop_set_b">A-B loop: set B</string>
+    <string name="ab_loop_set_a_short">Set A</string>
+    <string name="ab_loop_set_b_short">Set B</string>
+    <string name="ab_loop_clear">Clear A-B</string>
+    <string name="ab_loop_active">A-B</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_end_of_track">End of track</string>
+    <string name="sleep_timer_minutes">%1$d minutes</string>
+    <string name="sleep_timer_remaining">Pauses in %1$s</string>
 </resources>

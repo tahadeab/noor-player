@@ -2,6 +2,7 @@ package com.tahadeab.noorplayer.ui.viewmodel
 
 import android.app.Application
 import android.content.ComponentName
+import android.content.Context
 import android.os.Bundle
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -29,12 +30,16 @@ import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.model.SrtLine
 import com.tahadeab.noorplayer.data.model.SubtitleTrack
 import com.tahadeab.noorplayer.data.repository.MediaRepository
+import com.tahadeab.noorplayer.playback.AbLoopLogic
+import com.tahadeab.noorplayer.playback.AbLoopState
 import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
 import com.tahadeab.noorplayer.playback.PlaybackDiagnostics
 import com.tahadeab.noorplayer.playback.PlaybackService
+import com.tahadeab.noorplayer.playback.dsp.Biquad
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
 import com.tahadeab.noorplayer.security.VaultRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -88,6 +93,16 @@ class PlayerViewModel(
         override fun onPlaybackStateChanged(playbackState: Int) {
             _isBuffering.value = playbackState == Player.STATE_BUFFERING
             if (playbackState == Player.STATE_ENDED) {
+                // Sleep timer set to "end of track": stop here instead of advancing.
+                if (_sleepTimerEndOfTrack.value) {
+                    _sleepTimerEndOfTrack.value = false
+                    sleepTimerJob?.cancel()
+                    sleepTimerJob = null
+                    _sleepTimerRemainingMs.value = null
+                    _isPlaying.value = false
+                    _controller.value?.pause()
+                    return
+                }
                 val next = _queue.value.firstOrNull()
                 val c = _controller.value
                 if (next != null && c != null) {
@@ -198,6 +213,7 @@ class PlayerViewModel(
             applyEqToController(c)
             applyBoostToController(c, _volumePercent.value)
             applyDecoderToController(c, _decoderType.value)
+            applySkipSilenceToController(c, _skipSilenceEnabled.value)
             pendingPlay?.let { pending ->
                 pendingPlay = null
                 startPlaybackOnController(c, pending.item, pending.startPosMs)
@@ -232,6 +248,7 @@ class PlayerViewModel(
         applyBoostToController(c, _volumePercent.value)
         applyEqToController(c)
         applyDecoderToController(c, _decoderType.value)
+        applySkipSilenceToController(c, _skipSilenceEnabled.value)
         c.play()
     }
 
@@ -259,10 +276,22 @@ class PlayerViewModel(
         }
     }
 
-    /** Applies real equalizer band gains (dB, 5 bands) to the active audio session. */
+    private fun applySkipSilenceToController(c: MediaController, enabled: Boolean) {
+        runCatching {
+            val args = Bundle().apply { putBoolean(PlaybackService.KEY_SKIP_SILENCE, enabled) }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_SKIP_SILENCE, Bundle.EMPTY),
+                args
+            )
+        }
+    }
+
+    /** Applies real 10-band DSP equalizer gains (dB) to the active audio pipeline. */
     fun setEqualizer(enabled: Boolean, gainsDb: FloatArray) {
         _equalizerEnabled.value = enabled
-        _equalizerGainsDb.value = if (gainsDb.size == 5) gainsDb.copyOf() else FloatArray(5)
+        _equalizerGainsDb.value = FloatArray(Biquad.BAND_COUNT) { index ->
+            gainsDb.getOrElse(index) { 0f }.coerceIn(-12f, 12f)
+        }
         _controller.value?.let { applyEqToController(it) }
     }
 
@@ -408,8 +437,88 @@ class PlayerViewModel(
     private val _equalizerEnabled = MutableStateFlow(true)
     val equalizerEnabled: StateFlow<Boolean> = _equalizerEnabled.asStateFlow()
 
-    private val _equalizerGainsDb = MutableStateFlow(FloatArray(5))
+    private val _equalizerGainsDb = MutableStateFlow(FloatArray(Biquad.BAND_COUNT))
     val equalizerGainsDb: StateFlow<FloatArray> = _equalizerGainsDb.asStateFlow()
+
+    // Phase 3: Skip silence, A-B loop, sleep timer.
+    private val playbackPrefs = getApplication<Application>()
+        .getSharedPreferences("noor_playback_prefs", Context.MODE_PRIVATE)
+
+    private val _skipSilenceEnabled = MutableStateFlow(playbackPrefs.getBoolean("skip_silence", false))
+    val skipSilenceEnabled: StateFlow<Boolean> = _skipSilenceEnabled.asStateFlow()
+
+    fun setSkipSilenceEnabled(enabled: Boolean) {
+        _skipSilenceEnabled.value = enabled
+        playbackPrefs.edit().putBoolean("skip_silence", enabled).apply()
+        _controller.value?.let { applySkipSilenceToController(it, enabled) }
+    }
+
+    fun toggleSkipSilence() {
+        setSkipSilenceEnabled(!_skipSilenceEnabled.value)
+    }
+
+    private val _abLoopState = MutableStateFlow(AbLoopState())
+    val abLoopState: StateFlow<AbLoopState> = _abLoopState.asStateFlow()
+
+    /** Cycles A-B loop: set A -> set B (active) -> clear. */
+    fun cycleAbLoop() {
+        _abLoopState.value = AbLoopLogic.next(_abLoopState.value, _playbackPositionMs.value)
+    }
+
+    fun clearAbLoop() {
+        _abLoopState.value = AbLoopState()
+    }
+
+    private val _sleepTimerRemainingMs = MutableStateFlow<Long?>(null)
+    val sleepTimerRemainingMs: StateFlow<Long?> = _sleepTimerRemainingMs.asStateFlow()
+
+    private val _sleepTimerEndOfTrack = MutableStateFlow(false)
+    val sleepTimerEndOfTrack: StateFlow<Boolean> = _sleepTimerEndOfTrack.asStateFlow()
+
+    private var sleepTimerJob: Job? = null
+
+    private val _showSleepTimerSheet = MutableStateFlow(false)
+    val showSleepTimerSheet: StateFlow<Boolean> = _showSleepTimerSheet.asStateFlow()
+
+    fun openSleepTimerSheet() { _showSleepTimerSheet.value = true }
+    fun closeSleepTimerSheet() { _showSleepTimerSheet.value = false }
+
+    /**
+     * Configures the sleep timer. [minutes] > 0 pauses after that many minutes,
+     * `-1` pauses at the end of the current track, and `0` turns the timer off.
+     */
+    fun setSleepTimer(minutes: Int) {
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        when {
+            minutes == 0 -> {
+                _sleepTimerRemainingMs.value = null
+                _sleepTimerEndOfTrack.value = false
+            }
+            minutes < 0 -> {
+                _sleepTimerRemainingMs.value = null
+                _sleepTimerEndOfTrack.value = true
+            }
+            else -> {
+                _sleepTimerEndOfTrack.value = false
+                _sleepTimerRemainingMs.value = minutes * 60_000L
+                sleepTimerJob = viewModelScope.launch {
+                    while (true) {
+                        delay(1000L)
+                        val remaining = (_sleepTimerRemainingMs.value ?: 0L) - 1000L
+                        if (remaining <= 0L) {
+                            _sleepTimerRemainingMs.value = null
+                            _sleepTimerEndOfTrack.value = false
+                            setPlaying(false)
+                            break
+                        }
+                        _sleepTimerRemainingMs.value = remaining
+                    }
+                }
+            }
+        }
+        _showSleepTimerSheet.value = false
+    }
 
     // Modals & Dialogs UI State
     private val _showInfoModal = MutableStateFlow<MediaItemEntity?>(null)
@@ -513,6 +622,11 @@ class PlayerViewModel(
         pendingPlay = null
         _currentMediaItem.value = null
         _queue.value = emptyList()
+        _abLoopState.value = AbLoopState()
+        sleepTimerJob?.cancel()
+        sleepTimerJob = null
+        _sleepTimerRemainingMs.value = null
+        _sleepTimerEndOfTrack.value = false
         _isPlaying.value = false
         _isScreenLocked.value = false
         _isBuffering.value = false
@@ -717,6 +831,21 @@ class PlayerViewModel(
             }
         }
         connectToPlaybackService()
+        // A-B loop enforcement runs at ~50 ms so the loop point is tight.
+        viewModelScope.launch {
+            while (true) {
+                val state = _abLoopState.value
+                val c = _controller.value
+                if (state.isActive && c != null && c.isPlaying) {
+                    val pos = c.currentPosition.coerceAtLeast(0L)
+                    AbLoopLogic.jumpTarget(state, pos)?.let { target ->
+                        c.seekTo(target)
+                        _playbackPositionMs.value = target
+                    }
+                }
+                delay(50L)
+            }
+        }
         viewModelScope.launch {
             while (true) {
                 val c = _controller.value

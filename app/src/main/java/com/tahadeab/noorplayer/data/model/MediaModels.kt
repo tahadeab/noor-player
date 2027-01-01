@@ -3,7 +3,8 @@ package com.tahadeab.noorplayer.data.model
 enum class DecoderType(val displayName: String) {
     HW("HW"),
     HW_PLUS("HW+"),
-    SW("SW")
+    SW("SW"),
+    FFMPEG("FFmpeg")
 }
 
 enum class AspectRatioType {

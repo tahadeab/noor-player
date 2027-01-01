@@ -60,17 +60,19 @@ private val eqPresetKeys = listOf(
     "Flat", "Bass Boost", "Vocal Booster", "Rock", "Pop", "Jazz", "Classical", "Dance", "Acoustic", "Custom"
 )
 
+private const val EQ_BANDS = 10
+
 private val eqPresetGains: Map<String, FloatArray> = mapOf(
-    "Flat" to floatArrayOf(0f, 0f, 0f, 0f, 0f),
-    "Bass Boost" to floatArrayOf(8f, 5f, 0f, 1f, 2f),
-    "Vocal Booster" to floatArrayOf(-2f, 1f, 7f, 5f, 1f),
-    "Rock" to floatArrayOf(6f, 3f, -1f, 4f, 7f),
-    "Pop" to floatArrayOf(2f, 4f, 6f, 3f, 1f),
-    "Jazz" to floatArrayOf(4f, 2f, -2f, 2f, 5f),
-    "Classical" to floatArrayOf(5f, 3f, -2f, 4f, 4f),
-    "Dance" to floatArrayOf(7f, 6f, 2f, 4f, 1f),
-    "Acoustic" to floatArrayOf(4f, 3f, 3f, 4f, 3f),
-    "Custom" to floatArrayOf(0f, 0f, 0f, 0f, 0f)
+    "Flat" to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
+    "Bass Boost" to floatArrayOf(8f, 7f, 6f, 4f, 1f, 0f, 0f, 0f, 0f, 0f),
+    "Vocal Booster" to floatArrayOf(-2f, -1f, 0f, 1f, 3f, 6f, 5f, 3f, 1f, 0f),
+    "Rock" to floatArrayOf(6f, 5f, 3f, 1f, -1f, 2f, 4f, 5f, 6f, 5f),
+    "Pop" to floatArrayOf(2f, 3f, 4f, 5f, 4f, 2f, 0f, -1f, -1f, -2f),
+    "Jazz" to floatArrayOf(4f, 3f, 2f, 1f, -1f, -1f, 0f, 2f, 4f, 5f),
+    "Classical" to floatArrayOf(5f, 4f, 3f, 2f, -1f, -2f, 0f, 2f, 4f, 5f),
+    "Dance" to floatArrayOf(7f, 6f, 4f, 2f, 1f, 3f, 4f, 3f, 2f, 1f),
+    "Acoustic" to floatArrayOf(4f, 3f, 3f, 3f, 2f, 2f, 3f, 4f, 4f, 3f),
+    "Custom" to floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)
 )
 
 @Composable
@@ -90,8 +92,8 @@ private fun presetLabel(preset: String): String = stringResource(
 )
 
 /**
- * Real 5-band equalizer bound to the active playback audio session through PlaybackService.
- * Only controls that actually change audio are shown (no simulated effects).
+ * Real 10-band DSP equalizer applied to the active playback audio pipeline through
+ * PlaybackService (ISO bands 31 Hz .. 16 kHz). Only controls that actually change audio are shown.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -105,7 +107,10 @@ fun EqualizerSheet(
 ) {
     var isEqEnabled by remember { mutableStateOf(initialEnabled) }
     var gains by remember {
-        mutableStateOf(if (initialGainsDb.size == 5) initialGainsDb.copyOf() else FloatArray(5))
+        mutableStateOf(
+            if (initialGainsDb.size == EQ_BANDS) initialGainsDb.copyOf()
+            else FloatArray(EQ_BANDS)
+        )
     }
 
     fun updateGains(newGains: FloatArray) {
@@ -115,7 +120,7 @@ fun EqualizerSheet(
 
     fun applyPreset(preset: String) {
         onPresetSelected(preset)
-        val target = eqPresetGains[preset] ?: FloatArray(5)
+        val target = eqPresetGains[preset] ?: FloatArray(EQ_BANDS)
         gains = target.copyOf()
         onEqChanged(isEqEnabled, gains)
     }
@@ -254,7 +259,7 @@ fun EqualizerSheet(
                         modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        listOf("60Hz", "230Hz", "910Hz", "3.6kHz", "14kHz").forEach { freq ->
+                        listOf("31Hz", "125Hz", "500Hz", "4kHz", "16kHz").forEach { freq ->
                             Text(
                                 freq,
                                 fontSize = 10.sp,
@@ -333,11 +338,16 @@ fun EqualizerSheet(
             Spacer(modifier = Modifier.height(8.dp))
 
             val bandLabels = listOf(
-                "60 Hz" to R.string.eq_band_sub_bass,
-                "230 Hz" to R.string.eq_band_bass,
-                "910 Hz" to R.string.eq_band_midrange,
-                "3.6 kHz" to R.string.eq_band_upper_mid,
-                "14 kHz" to R.string.eq_band_treble
+                "31 Hz" to R.string.eq_band_sub_bass,
+                "62 Hz" to R.string.eq_band_sub_bass,
+                "125 Hz" to R.string.eq_band_bass,
+                "250 Hz" to R.string.eq_band_bass,
+                "500 Hz" to R.string.eq_band_midrange,
+                "1 kHz" to R.string.eq_band_midrange,
+                "2 kHz" to R.string.eq_band_upper_mid,
+                "4 kHz" to R.string.eq_band_upper_mid,
+                "8 kHz" to R.string.eq_band_treble,
+                "16 kHz" to R.string.eq_band_treble
             )
 
             bandLabels.forEachIndexed { index, (freqLabel, descRes) ->

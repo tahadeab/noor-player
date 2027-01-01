@@ -498,4 +498,24 @@
     <!-- Phase 2: video overlay quick controls -->
     <string name="player_rotate">تدوير الشاشة</string>
     <string name="player_background_audio">تشغيل الصوت في الخلفية</string>
+    <!-- Phase 3: DSP, skip silence, A-B loop, sleep timer, FFmpeg -->
+    <string name="decoder_ffmpeg_title">FFmpeg (برمجي)</string>
+    <string name="decoder_ffmpeg_desc">إضافة Media3 FFmpeg للصيغ غير المدعومة بفك الترميز العتادي</string>
+    <string name="decoder_ffmpeg_unavailable">إضافة FFmpeg غير مضمّنة في هذا الإصدار؛ سيتم استخدام فك الترميز البرمجي MediaCodec</string>
+    <string name="player_skip_silence">تخطي الصمت</string>
+    <string name="player_skip_silence_on">تخطي الصمت: مفعّل</string>
+    <string name="player_skip_silence_off">تخطي الصمت: متوقف</string>
+    <string name="player_ab_loop">تكرار A-B</string>
+    <string name="ab_loop_off">تكرار A-B: متوقف</string>
+    <string name="ab_loop_set_a">تكرار A-B: تعيين A</string>
+    <string name="ab_loop_set_b">تكرار A-B: تعيين B</string>
+    <string name="ab_loop_set_a_short">تعيين A</string>
+    <string name="ab_loop_set_b_short">تعيين B</string>
+    <string name="ab_loop_clear">مسح A-B</string>
+    <string name="ab_loop_active">A-B</string>
+    <string name="sleep_timer">مؤقت النوم</string>
+    <string name="sleep_timer_off">متوقف</string>
+    <string name="sleep_timer_end_of_track">نهاية المقطع</string>
+    <string name="sleep_timer_minutes">%1$d دقيقة</string>
+    <string name="sleep_timer_remaining">يتوقف بعد %1$s</string>
 </resources>

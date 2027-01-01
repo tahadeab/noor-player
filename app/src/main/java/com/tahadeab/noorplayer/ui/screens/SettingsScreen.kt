@@ -102,13 +102,18 @@ private fun decoderTitle(decoder: DecoderType): String = when (decoder) {
     DecoderType.HW_PLUS -> stringResource(R.string.decoder_hw_plus_title)
     DecoderType.HW -> stringResource(R.string.decoder_hw_title)
     DecoderType.SW -> stringResource(R.string.decoder_sw_title)
+    DecoderType.FFMPEG -> stringResource(R.string.decoder_ffmpeg_title)
 }
 
 @Composable
-private fun decoderDescription(decoder: DecoderType): String = when (decoder) {
+private fun decoderDescription(decoder: DecoderType, ffmpegAvailable: Boolean): String = when (decoder) {
     DecoderType.HW_PLUS -> stringResource(R.string.decoder_hw_plus_desc)
     DecoderType.HW -> stringResource(R.string.decoder_hw_desc)
     DecoderType.SW -> stringResource(R.string.decoder_sw_desc)
+    DecoderType.FFMPEG -> stringResource(
+        if (ffmpegAvailable) R.string.decoder_ffmpeg_desc
+        else R.string.decoder_ffmpeg_unavailable
+    )
 }
 
 @Composable
@@ -135,7 +140,8 @@ fun SettingsScreen(
     updateMessage: String? = null,
     availableUpdate: UpdateInfo? = null,
     onCheckForUpdate: () -> Unit = {},
-    onDismissUpdate: () -> Unit = {}
+    onDismissUpdate: () -> Unit = {},
+    ffmpegAvailable: Boolean = false
 ) {
     val uriHandler = LocalUriHandler.current
     var showUpdateDialog by remember { mutableStateOf(false) }
@@ -300,6 +306,7 @@ fun SettingsScreen(
             Column(modifier = Modifier.padding(8.dp)) {
                 DecoderType.entries.forEach { decoder ->
                     val selected = currentDecoder == decoder
+                    val decoderAvailable = decoder != DecoderType.FFMPEG || ffmpegAvailable
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
@@ -309,7 +316,7 @@ fun SettingsScreen(
                                 if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                 else Color.Transparent
                             )
-                            .clickable { onDecoderChanged(decoder) }
+                            .clickable(enabled = decoderAvailable) { onDecoderChanged(decoder) }
                             .padding(vertical = 10.dp, horizontal = 10.dp)
                             .testTag("settings_decoder_${decoder.name}")
                     ) {
@@ -337,10 +344,11 @@ fun SettingsScreen(
                                 text = decoderTitle(decoder),
                                 fontWeight = FontWeight.Medium,
                                 fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (decoderAvailable) MaterialTheme.colorScheme.onSurface
+                                else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Text(
-                                text = decoderDescription(decoder),
+                                text = decoderDescription(decoder, ffmpegAvailable),
                                 fontSize = 12.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

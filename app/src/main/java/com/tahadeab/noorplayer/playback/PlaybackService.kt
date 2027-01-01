@@ -1,7 +1,7 @@
 package com.tahadeab.noorplayer.playback
 
+import android.content.Context
 import android.content.Intent
-import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.os.Bundle
 import androidx.annotation.OptIn
@@ -10,10 +10,13 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
+import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecInfo
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil
@@ -24,10 +27,11 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import com.tahadeab.noorplayer.playback.dsp.Biquad
+import com.tahadeab.noorplayer.playback.dsp.TenBandEqualizerProcessor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlin.math.roundToInt
 
 /** Real diagnostics reported by ExoPlayer's decoder and analytics callbacks. */
 data class DecoderDiagnosticsState(
@@ -68,11 +72,12 @@ class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private var player: ExoPlayer? = null
     private var enhancer: LoudnessEnhancer? = null
-    private var equalizer: Equalizer? = null
+    private val dspProcessor = TenBandEqualizerProcessor()
     private var boostPercent: Int = 100
     private var eqEnabled: Boolean = true
-    private var eqGainsDb: FloatArray = FloatArray(5)
+    private var eqGainsDb: FloatArray = FloatArray(Biquad.BAND_COUNT)
     private var decoderMode: String = "HW_PLUS"
+    private var skipSilenceEnabled: Boolean = false
 
     private val analyticsListener = object : AnalyticsListener {
         override fun onVideoDecoderInitialized(
@@ -142,7 +147,7 @@ class PlaybackService : MediaSessionService() {
         ): List<MediaCodecInfo> {
             val all = delegate.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnel)
             return when (mode) {
-                "SW" -> all.filter { it.softwareOnly }
+                "SW", "FFMPEG" -> all.filter { it.softwareOnly }
                 "HW" -> all.filter { !it.softwareOnly }
                 // HW_PLUS keeps the full framework priority list (hardware first, with real
                 // software fallback only when no hardware decoder supports the format).
@@ -152,8 +157,29 @@ class PlaybackService : MediaSessionService() {
     }
 
     private fun buildPlayer(): ExoPlayer {
-        val renderersFactory = DefaultRenderersFactory(this)
-            .setMediaCodecSelector(ModeCodecSelector(decoderMode))
+        // Install the 10-band DSP processor in the audio sink. The processor is notified through
+        // custom session commands so slider changes never require rebuilding the player.
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean
+            ): AudioSink {
+                return DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf<AudioProcessor>(dspProcessor))
+                    .setEnableFloatOutput(false)
+                    .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                    .build()
+            }
+        }
+        renderersFactory.setMediaCodecSelector(ModeCodecSelector(decoderMode))
+        if (decoderMode == "FFMPEG") {
+            // Uses media3-decoder-ffmpeg when the optional extension is bundled; MediaCodec
+            // software decoding remains the fallback when it is not present.
+            renderersFactory.setExtensionRendererMode(
+                DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+            )
+        }
         val built = ExoPlayer.Builder(this, renderersFactory)
             .setMediaSourceFactory(DefaultMediaSourceFactory(this))
             .setAudioAttributes(
@@ -165,6 +191,7 @@ class PlaybackService : MediaSessionService() {
             )
             .setHandleAudioBecomingNoisy(true)
             .build()
+        built.setSkipSilenceEnabled(skipSilenceEnabled)
         built.addListener(playerListener)
         built.addAnalyticsListener(analyticsListener)
         return built
@@ -185,6 +212,7 @@ class PlaybackService : MediaSessionService() {
                         .add(SessionCommand(COMMAND_SET_BOOST, Bundle.EMPTY))
                         .add(SessionCommand(COMMAND_SET_EQ, Bundle.EMPTY))
                         .add(SessionCommand(COMMAND_SET_DECODER, Bundle.EMPTY))
+                        .add(SessionCommand(COMMAND_SET_SKIP_SILENCE, Bundle.EMPTY))
                         .build()
                     return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                         .setAvailableSessionCommands(sessionCommands)
@@ -201,9 +229,12 @@ class PlaybackService : MediaSessionService() {
                         COMMAND_SET_BOOST -> setBoost(args.getInt(KEY_BOOST_PERCENT, 100))
                         COMMAND_SET_EQ -> setEq(
                             args.getBoolean(KEY_EQ_ENABLED, true),
-                            args.getFloatArray(KEY_EQ_GAINS) ?: FloatArray(5)
+                            args.getFloatArray(KEY_EQ_GAINS) ?: FloatArray(Biquad.BAND_COUNT)
                         )
                         COMMAND_SET_DECODER -> setDecoderMode(args.getString(KEY_DECODER_NAME) ?: "HW_PLUS")
+                        COMMAND_SET_SKIP_SILENCE -> setSkipSilence(
+                            args.getBoolean(KEY_SKIP_SILENCE, false)
+                        )
                     }
                     return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                 }
@@ -246,42 +277,26 @@ class PlaybackService : MediaSessionService() {
     private fun attachEnhancer(exoPlayer: ExoPlayer) {
         val sessionId = exoPlayer.audioSessionId
         if (sessionId == C.AUDIO_SESSION_ID_UNSET || sessionId == 0) return
-        if (sessionId == attachedSessionId && (enhancer != null || equalizer != null)) return
+        if (sessionId == attachedSessionId && enhancer != null) return
         attachedSessionId = sessionId
         runCatching {
             enhancer?.release()
             enhancer = LoudnessEnhancer(sessionId)
             applyBoost(boostPercent)
         }
-        runCatching {
-            equalizer?.release()
-            equalizer = Equalizer(0, sessionId)
-            applyEq()
-        }
     }
 
     private fun setEq(enabled: Boolean, gainsDb: FloatArray) {
         eqEnabled = enabled
-        eqGainsDb = if (gainsDb.size == 5) gainsDb.copyOf() else FloatArray(5)
-        runCatching { applyEq() }
+        eqGainsDb = FloatArray(Biquad.BAND_COUNT) { index ->
+            gainsDb.getOrElse(index) { 0f }.coerceIn(-12f, 12f)
+        }
+        dspProcessor.update(eqEnabled, eqGainsDb)
     }
 
-    private fun applyEq() {
-        val eq = equalizer ?: return
-        val range = eq.bandLevelRange
-        val minMb = range.getOrNull(0) ?: -1500
-        val maxMb = range.getOrNull(1) ?: 1500
-        val count = eq.numberOfBands.toInt()
-        if (count > 0) {
-            for (band in 0 until count) {
-                val uiIndex = (band * 4.0 / (count - 1).coerceAtLeast(1)).roundToInt().coerceIn(0, 4)
-                val gainMb = (eqGainsDb[uiIndex] * 100f).roundToInt()
-                    .coerceIn(minMb.toInt(), maxMb.toInt())
-                    .toShort()
-                runCatching { eq.setBandLevel(band.toShort(), gainMb) }
-            }
-        }
-        eq.enabled = eqEnabled
+    private fun setSkipSilence(enabled: Boolean) {
+        skipSilenceEnabled = enabled
+        player?.setSkipSilenceEnabled(enabled)
     }
 
     private fun setBoost(percent: Int) {
@@ -313,8 +328,6 @@ class PlaybackService : MediaSessionService() {
         attachedSessionId = C.AUDIO_SESSION_ID_UNSET
         runCatching { enhancer?.release() }
         enhancer = null
-        runCatching { equalizer?.release() }
-        equalizer = null
         mediaSession?.run {
             player.release()
             release()
@@ -332,5 +345,7 @@ class PlaybackService : MediaSessionService() {
         const val KEY_EQ_GAINS = "gains"
         const val COMMAND_SET_DECODER = "com.tahadeab.noorplayer.SET_DECODER"
         const val KEY_DECODER_NAME = "decoder"
+        const val COMMAND_SET_SKIP_SILENCE = "com.tahadeab.noorplayer.SET_SKIP_SILENCE"
+        const val KEY_SKIP_SILENCE = "skipSilence"
     }
 }

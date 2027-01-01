@@ -65,6 +65,7 @@ import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.db.VaultEntryEntity
 import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.update.VersionUtils
+import com.tahadeab.noorplayer.playback.decoder.FfmpegDecoderSupport
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
 import com.tahadeab.noorplayer.security.PinCheck
 import com.tahadeab.noorplayer.study.StudyNotesExporter
@@ -79,6 +80,7 @@ import com.tahadeab.noorplayer.ui.components.NoorNavigationRail
 import com.tahadeab.noorplayer.ui.components.NoorTopBar
 import com.tahadeab.noorplayer.ui.components.PlaybackSpeedSheet
 import com.tahadeab.noorplayer.ui.components.PrivateVaultDialog
+import com.tahadeab.noorplayer.ui.components.SleepTimerSheet
 import com.tahadeab.noorplayer.ui.components.StudyNotesSheet
 import com.tahadeab.noorplayer.ui.components.TranscriptSheet
 import com.tahadeab.noorplayer.ui.components.UpdateAvailableDialog
@@ -230,6 +232,11 @@ fun NoorApp(
     val showPlaybackSpeedSheet by playerViewModel.showPlaybackSpeedSheet.collectAsStateWithLifecycle()
     val showAudioSubSheet by playerViewModel.showAudioSubSheet.collectAsStateWithLifecycle()
     val studyNotes by playerViewModel.studyNotes.collectAsStateWithLifecycle()
+    val skipSilenceEnabled by playerViewModel.skipSilenceEnabled.collectAsStateWithLifecycle()
+    val abLoopState by playerViewModel.abLoopState.collectAsStateWithLifecycle()
+    val sleepTimerRemainingMs by playerViewModel.sleepTimerRemainingMs.collectAsStateWithLifecycle()
+    val sleepTimerEndOfTrack by playerViewModel.sleepTimerEndOfTrack.collectAsStateWithLifecycle()
+    val showSleepTimerSheet by playerViewModel.showSleepTimerSheet.collectAsStateWithLifecycle()
 
     val isVaultUnlocked by vaultViewModel.isVaultUnlocked.collectAsStateWithLifecycle()
     val hasVaultPin by vaultViewModel.hasVaultPin.collectAsStateWithLifecycle()
@@ -775,7 +782,8 @@ fun NoorApp(
                                 updateMessage = updateMessage,
                                 availableUpdate = availableUpdate,
                                 onCheckForUpdate = { settingsViewModel.checkForUpdate(manual = true) },
-                                onDismissUpdate = { settingsViewModel.dismissAvailableUpdate() }
+                                onDismissUpdate = { settingsViewModel.dismissAvailableUpdate() },
+                                ffmpegAvailable = FfmpegDecoderSupport.isAvailable()
                             )
                         }
                         composable(Routes.VAULT) {
@@ -835,7 +843,12 @@ fun NoorApp(
                                         val next = when (decoderType) {
                                             DecoderType.HW_PLUS -> DecoderType.HW
                                             DecoderType.HW -> DecoderType.SW
-                                            DecoderType.SW -> DecoderType.HW_PLUS
+                                            DecoderType.SW -> if (FfmpegDecoderSupport.isAvailable()) {
+                                                DecoderType.FFMPEG
+                                            } else {
+                                                DecoderType.HW_PLUS
+                                            }
+                                            DecoderType.FFMPEG -> DecoderType.HW_PLUS
                                         }
                                         playerViewModel.setDecoderType(next)
                                     },
@@ -851,6 +864,13 @@ fun NoorApp(
                                     onTogglePip = onTogglePip,
                                     backgroundAudioPlay = backgroundAudioPlay,
                                     onToggleBackgroundAudio = { playerViewModel.toggleBackgroundAudioPlay() },
+                                    skipSilenceEnabled = skipSilenceEnabled,
+                                    onToggleSkipSilence = { playerViewModel.toggleSkipSilence() },
+                                    abLoopState = abLoopState,
+                                    onCycleAbLoop = { playerViewModel.cycleAbLoop() },
+                                    sleepTimerRemainingMs = sleepTimerRemainingMs,
+                                    sleepTimerEndOfTrack = sleepTimerEndOfTrack,
+                                    onOpenSleepTimer = { playerViewModel.openSleepTimerSheet() },
                                     onBack = { playerViewModel.closePlayer() },
                                     formatTime = { libraryViewModel.formatTimeMs(it) }
                                 )
@@ -880,7 +900,14 @@ fun NoorApp(
                 onPlayNextTrack = { playerViewModel.playQueued(it) },
                 onClearQueue = { playerViewModel.clearQueue() },
                 onToggleFavorite = { libraryViewModel.toggleFavorite(it) },
-                onDismiss = { showNowPlaying = false }
+                onDismiss = { showNowPlaying = false },
+                skipSilenceEnabled = skipSilenceEnabled,
+                onToggleSkipSilence = { playerViewModel.toggleSkipSilence() },
+                abLoopState = abLoopState,
+                onCycleAbLoop = { playerViewModel.cycleAbLoop() },
+                sleepTimerRemainingMs = sleepTimerRemainingMs,
+                sleepTimerEndOfTrack = sleepTimerEndOfTrack,
+                onOpenSleepTimer = { playerViewModel.openSleepTimerSheet() }
             )
         }
     }
@@ -985,6 +1012,15 @@ fun NoorApp(
             onPresetSelected = { preset -> playerViewModel.setEqualizerPreset(preset) },
             onEqChanged = { enabled, gains -> playerViewModel.setEqualizer(enabled, gains) },
             onDismiss = { playerViewModel.closeEqualizerSheet() }
+        )
+    }
+
+    if (showSleepTimerSheet) {
+        SleepTimerSheet(
+            remainingMs = sleepTimerRemainingMs,
+            endOfTrack = sleepTimerEndOfTrack,
+            onSelect = { playerViewModel.setSleepTimer(it) },
+            onDismiss = { playerViewModel.closeSleepTimerSheet() }
         )
     }
 

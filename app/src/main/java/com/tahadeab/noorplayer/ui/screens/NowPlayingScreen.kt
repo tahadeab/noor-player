@@ -6,6 +6,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,9 +22,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -72,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.MediaItemEntity
+import com.tahadeab.noorplayer.playback.AbLoopState
 import com.tahadeab.noorplayer.playback.lyrics.LrcDocument
 import com.tahadeab.noorplayer.playback.lyrics.LrcParser
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
@@ -102,7 +107,14 @@ fun NowPlayingScreen(
     onPlayNextTrack: (MediaItemEntity) -> Unit,
     onClearQueue: () -> Unit,
     onToggleFavorite: (MediaItemEntity) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    skipSilenceEnabled: Boolean = false,
+    onToggleSkipSilence: () -> Unit = {},
+    abLoopState: AbLoopState = AbLoopState(),
+    onCycleAbLoop: () -> Unit = {},
+    sleepTimerRemainingMs: Long? = null,
+    sleepTimerEndOfTrack: Boolean = false,
+    onOpenSleepTimer: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -466,42 +478,73 @@ fun NowPlayingScreen(
 
             Spacer(Modifier.height(6.dp))
 
+            val abLoopLabel = when (abLoopState.phase) {
+                AbLoopState.Phase.OFF -> stringResource(R.string.player_ab_loop)
+                AbLoopState.Phase.A_SET -> stringResource(R.string.ab_loop_set_b_short)
+                AbLoopState.Phase.ACTIVE -> stringResource(R.string.ab_loop_active)
+            }
+            val sleepTimerLabel = when {
+                sleepTimerRemainingMs != null ->
+                    Formatters.isolateLtr(Formatters.formatDuration(sleepTimerRemainingMs))
+                sleepTimerEndOfTrack -> stringResource(R.string.sleep_timer_end_of_track)
+                else -> stringResource(R.string.sleep_timer)
+            }
+
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
             ) {
                 NowPlayingPill(
                     icon = Icons.Filled.GraphicEq,
                     label = stringResource(R.string.music_equalizer),
                     active = false,
                     onClick = onOpenEqualizer,
-                    testTag = "now_playing_equalizer_button",
-                    modifier = Modifier.weight(1f)
+                    testTag = "now_playing_equalizer_button"
                 )
                 NowPlayingPill(
                     icon = Icons.Filled.Subtitles,
                     label = stringResource(R.string.music_lyrics),
                     active = showLyrics && lrcDocument != null,
                     onClick = { if (lrcDocument != null) showLyrics = !showLyrics else lrcPicker.launch(arrayOf("*/*")) },
-                    testTag = "now_playing_lyrics_pill",
-                    modifier = Modifier.weight(1f)
+                    testTag = "now_playing_lyrics_pill"
                 )
                 NowPlayingPill(
                     icon = Icons.Filled.QueueMusic,
                     label = stringResource(R.string.music_queue_title),
                     active = showQueue,
                     onClick = { showQueue = !showQueue },
-                    testTag = "now_playing_queue_button",
-                    modifier = Modifier.weight(1f)
+                    testTag = "now_playing_queue_button"
                 )
                 NowPlayingPill(
                     icon = if (item.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                     label = stringResource(R.string.music_toggle_favorite),
                     active = item.isFavorite,
                     onClick = { onToggleFavorite(item) },
-                    testTag = "now_playing_favorite_button",
-                    modifier = Modifier.weight(1f)
+                    testTag = "now_playing_favorite_button"
+                )
+                NowPlayingPill(
+                    icon = Icons.Filled.VolumeOff,
+                    label = stringResource(R.string.player_skip_silence),
+                    active = skipSilenceEnabled,
+                    onClick = onToggleSkipSilence,
+                    testTag = "now_playing_skip_silence_button"
+                )
+                NowPlayingPill(
+                    icon = Icons.Filled.Repeat,
+                    label = abLoopLabel,
+                    active = abLoopState.phase != AbLoopState.Phase.OFF,
+                    onClick = onCycleAbLoop,
+                    testTag = "now_playing_ab_loop_button"
+                )
+                NowPlayingPill(
+                    icon = Icons.Filled.Bedtime,
+                    label = sleepTimerLabel,
+                    active = sleepTimerRemainingMs != null || sleepTimerEndOfTrack,
+                    onClick = onOpenSleepTimer,
+                    testTag = "now_playing_sleep_timer_button"
                 )
             }
 
@@ -620,9 +663,16 @@ private fun NowPlayingPill(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
-            modifier = Modifier.padding(horizontal = 6.dp)
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1
+            )
         }
     }
 }

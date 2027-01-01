@@ -59,6 +59,7 @@ import com.tahadeab.noorplayer.data.db.MediaItemEntity
 import com.tahadeab.noorplayer.data.model.AspectRatioType
 import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.model.SubtitleTrack
+import com.tahadeab.noorplayer.playback.AbLoopState
 import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
 import com.tahadeab.noorplayer.playback.TimelinePreviewCache
 import com.tahadeab.noorplayer.ui.components.GestureHUDOverlay
@@ -118,6 +119,13 @@ fun VideoPlayerActivityScreen(
     onTogglePip: () -> Unit = {},
     backgroundAudioPlay: Boolean = false,
     onToggleBackgroundAudio: () -> Unit = {},
+    skipSilenceEnabled: Boolean = false,
+    onToggleSkipSilence: () -> Unit = {},
+    abLoopState: AbLoopState = AbLoopState(),
+    onCycleAbLoop: () -> Unit = {},
+    sleepTimerRemainingMs: Long? = null,
+    sleepTimerEndOfTrack: Boolean = false,
+    onOpenSleepTimer: () -> Unit = {},
     onBack: () -> Unit,
     formatTime: (Long) -> String
 ) {
@@ -552,6 +560,13 @@ fun VideoPlayerActivityScreen(
             },
             backgroundAudioPlay = backgroundAudioPlay,
             onToggleBackgroundAudio = onToggleBackgroundAudio,
+            skipSilenceEnabled = skipSilenceEnabled,
+            onToggleSkipSilence = onToggleSkipSilence,
+            abLoopState = abLoopState,
+            onCycleAbLoop = onCycleAbLoop,
+            sleepTimerRemainingMs = sleepTimerRemainingMs,
+            sleepTimerEndOfTrack = sleepTimerEndOfTrack,
+            onOpenSleepTimer = onOpenSleepTimer,
             onBack = onBack,
             formatTime = formatTime
         )

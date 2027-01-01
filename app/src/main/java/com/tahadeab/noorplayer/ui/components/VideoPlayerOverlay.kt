@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AspectRatio
+import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Equalizer
@@ -35,9 +36,11 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PictureInPicture
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material3.DropdownMenu
@@ -74,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.model.AspectRatioType
 import com.tahadeab.noorplayer.data.model.DecoderType
+import com.tahadeab.noorplayer.playback.AbLoopState
 import com.tahadeab.noorplayer.playback.DecoderDiagnosticsState
 import com.tahadeab.noorplayer.util.Formatters
 
@@ -117,6 +121,13 @@ fun VideoPlayerOverlay(
     onRotateScreen: () -> Unit = {},
     backgroundAudioPlay: Boolean = false,
     onToggleBackgroundAudio: () -> Unit = {},
+    skipSilenceEnabled: Boolean = false,
+    onToggleSkipSilence: () -> Unit = {},
+    abLoopState: AbLoopState = AbLoopState(),
+    onCycleAbLoop: () -> Unit = {},
+    sleepTimerRemainingMs: Long? = null,
+    sleepTimerEndOfTrack: Boolean = false,
+    onOpenSleepTimer: () -> Unit = {},
     onUserInteraction: () -> Unit = {},
     onScrubbingChanged: (Boolean) -> Unit = {},
     previewKey: Any? = null,
@@ -240,7 +251,7 @@ fun VideoPlayerOverlay(
                                 when (decoderType) {
                                     DecoderType.HW_PLUS -> primary
                                     DecoderType.HW -> secondary
-                                    DecoderType.SW -> Color.White.copy(alpha = 0.22f)
+                                    DecoderType.SW, DecoderType.FFMPEG -> Color.White.copy(alpha = 0.22f)
                                 }
                             )
                             .clickable { onUserInteraction(); onToggleDecoder() }
@@ -252,7 +263,7 @@ fun VideoPlayerOverlay(
                             color = when (decoderType) {
                                 DecoderType.HW_PLUS -> onPrimary
                                 DecoderType.HW -> onSecondary
-                                DecoderType.SW -> Color.White
+                                DecoderType.SW, DecoderType.FFMPEG -> Color.White
                             },
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp
@@ -332,6 +343,57 @@ fun VideoPlayerOverlay(
                                 onUserInteraction()
                             },
                             modifier = Modifier.testTag("player_stats_button")
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    text = stringResource(
+                                        if (skipSilenceEnabled) R.string.player_skip_silence_on
+                                        else R.string.player_skip_silence_off
+                                    ),
+                                    color = Color.White
+                                )
+                            },
+                            leadingIcon = { Icon(Icons.Default.VolumeOff, contentDescription = null, tint = Color.White) },
+                            onClick = {
+                                showMoreMenu = false
+                                onToggleSkipSilence()
+                                onUserInteraction()
+                            },
+                            modifier = Modifier.testTag("player_skip_silence_button")
+                        )
+                        val abLoopLabel = when (abLoopState.phase) {
+                            AbLoopState.Phase.OFF -> stringResource(R.string.ab_loop_off)
+                            AbLoopState.Phase.A_SET -> stringResource(R.string.ab_loop_set_b)
+                            AbLoopState.Phase.ACTIVE -> stringResource(R.string.ab_loop_clear)
+                        }
+                        DropdownMenuItem(
+                            text = { Text(abLoopLabel, color = Color.White) },
+                            leadingIcon = { Icon(Icons.Default.Repeat, contentDescription = null, tint = Color.White) },
+                            onClick = {
+                                showMoreMenu = false
+                                onCycleAbLoop()
+                                onUserInteraction()
+                            },
+                            modifier = Modifier.testTag("ab_loop_button")
+                        )
+                        val sleepLabel = when {
+                            sleepTimerRemainingMs != null -> stringResource(
+                                R.string.sleep_timer_remaining,
+                                Formatters.isolateLtr(Formatters.formatDuration(sleepTimerRemainingMs))
+                            )
+                            sleepTimerEndOfTrack -> stringResource(R.string.sleep_timer_end_of_track)
+                            else -> stringResource(R.string.sleep_timer)
+                        }
+                        DropdownMenuItem(
+                            text = { Text(sleepLabel, color = Color.White) },
+                            leadingIcon = { Icon(Icons.Default.Bedtime, contentDescription = null, tint = Color.White) },
+                            onClick = {
+                                showMoreMenu = false
+                                onOpenSleepTimer()
+                                onUserInteraction()
+                            },
+                            modifier = Modifier.testTag("sleep_timer_button")
                         )
                     }
                 }
