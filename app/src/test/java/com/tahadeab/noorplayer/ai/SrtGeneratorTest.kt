@@ -95,7 +95,14 @@ class SrtGeneratorTest {
         val pipeline = TranscriptionPipeline(extractor, fakeRecognizer)
         val uri = Uri.parse("content://media/audio/1")
         val result = kotlinx.coroutines.runBlocking {
-            pipeline.transcribe(context, uri, "unit-test-transcript", "SRT", { stages += it }) {}
+            pipeline.transcribe(
+                context = context,
+                uri = uri,
+                baseName = "unit-test-transcript",
+                format = "SRT",
+                onStage = { stages += it },
+                onProgress = {}
+            )
         }
         assertTrue(result.isSuccess)
         val output = result.getOrThrow()
