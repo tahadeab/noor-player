@@ -21,7 +21,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -38,7 +40,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.R
 import com.tahadeab.noorplayer.data.db.StudyNoteEntity
+import com.tahadeab.noorplayer.study.PomodoroPhase
+import com.tahadeab.noorplayer.study.PomodoroPreset
+import com.tahadeab.noorplayer.study.PomodoroState
 import com.tahadeab.noorplayer.study.StudyNotesExporter
+import java.util.Locale
+
+private fun formatPomodoroTime(ms: Long): String {
+    val totalSeconds = (ms.coerceAtLeast(0L) / 1000L)
+    val minutes = totalSeconds / 60
+    val seconds = totalSeconds % 60
+    return String.format(Locale.US, "%02d:%02d", minutes, seconds)
+}
 
 /**
  * Study Mode notes for the active media: add a note at the current playback position, jump to any
@@ -54,6 +67,13 @@ fun StudyNotesSheet(
     onAddNote: (Long, String) -> Unit,
     onDeleteNote: (Long) -> Unit,
     onExportMarkdown: () -> Unit,
+    pomodoroState: PomodoroState = PomodoroState(),
+    pomodoroAutoPause: Boolean = false,
+    onPomodoroPreset: (PomodoroPreset) -> Unit = {},
+    onPomodoroStart: () -> Unit = {},
+    onPomodoroPause: () -> Unit = {},
+    onPomodoroReset: () -> Unit = {},
+    onPomodoroAutoPauseChanged: (Boolean) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -112,7 +132,98 @@ fun StudyNotesSheet(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(12.dp))
+
+            // Focus timer (Pomodoro)
+            Text(
+                text = stringResource(R.string.pomodoro_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                FilterChip(
+                    selected = pomodoroState.preset == PomodoroPreset.FOCUS_25_5,
+                    onClick = { onPomodoroPreset(PomodoroPreset.FOCUS_25_5) },
+                    label = { Text(stringResource(R.string.pomodoro_25_5), fontSize = 12.sp) },
+                    modifier = Modifier.testTag("pomodoro_preset_25")
+                )
+                FilterChip(
+                    selected = pomodoroState.preset == PomodoroPreset.FOCUS_50_10,
+                    onClick = { onPomodoroPreset(PomodoroPreset.FOCUS_50_10) },
+                    label = { Text(stringResource(R.string.pomodoro_50_10), fontSize = 12.sp) },
+                    modifier = Modifier.testTag("pomodoro_preset_50")
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = formatPomodoroTime(pomodoroState.remainingMs),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = if (pomodoroState.phase == PomodoroPhase.FOCUS)
+                        MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.testTag("pomodoro_remaining")
+                )
+            }
+            Text(
+                text = stringResource(
+                    if (pomodoroState.phase == PomodoroPhase.FOCUS) R.string.pomodoro_focus
+                    else R.string.pomodoro_break
+                ) + " · " + stringResource(
+                    R.string.pomodoro_sessions, pomodoroState.completedFocusSessions
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(6.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Button(
+                    onClick = {
+                        if (pomodoroState.running) onPomodoroPause() else onPomodoroStart()
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("pomodoro_toggle")
+                ) {
+                    Text(
+                        stringResource(
+                            if (pomodoroState.running) R.string.pomodoro_pause
+                            else R.string.pomodoro_start
+                        )
+                    )
+                }
+                OutlinedButton(
+                    onClick = onPomodoroReset,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("pomodoro_reset")
+                ) {
+                    Text(stringResource(R.string.pomodoro_reset))
+                }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(R.string.pomodoro_auto_pause),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f)
+                )
+                Switch(
+                    checked = pomodoroAutoPause,
+                    onCheckedChange = onPomodoroAutoPauseChanged,
+                    modifier = Modifier.testTag("pomodoro_auto_pause_switch")
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+
             if (sorted.isEmpty()) {
                 Text(
                     text = stringResource(R.string.study_notes_empty),

@@ -67,9 +67,12 @@ import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.update.VersionUtils
 import com.tahadeab.noorplayer.playback.decoder.FfmpegDecoderSupport
 import com.tahadeab.noorplayer.playback.subtitles.SubtitleParser
+import com.tahadeab.noorplayer.security.MediaTagSync
+import com.tahadeab.noorplayer.security.PendingMediaTagSync
 import com.tahadeab.noorplayer.security.PinCheck
 import com.tahadeab.noorplayer.study.StudyNotesExporter
 import com.tahadeab.noorplayer.ui.components.AudioSubtitleSelectorSheet
+import com.tahadeab.noorplayer.ui.components.AudioTagEditorDialog
 import com.tahadeab.noorplayer.ui.components.CastSheet
 import com.tahadeab.noorplayer.ui.components.EqualizerSheet
 import com.tahadeab.noorplayer.ui.components.NetworkStreamDialog
@@ -241,6 +244,12 @@ fun NoorApp(
     val virtualizerStrength by playerViewModel.virtualizerStrength.collectAsStateWithLifecycle()
     val audioDelayMs by playerViewModel.audioDelayMs.collectAsStateWithLifecycle()
     val autoFrameRate by settingsViewModel.autoFrameRate.collectAsStateWithLifecycle()
+    val crossfadeSeconds by settingsViewModel.crossfadeSeconds.collectAsStateWithLifecycle()
+    val aiModels by settingsViewModel.models.collectAsStateWithLifecycle()
+    val pomodoroState by playerViewModel.pomodoroState.collectAsStateWithLifecycle()
+    val pomodoroAutoPause by playerViewModel.pomodoroAutoPause.collectAsStateWithLifecycle()
+    val tagEditorItem by playerViewModel.tagEditorItem.collectAsStateWithLifecycle()
+    val transcriptionProgress by playerViewModel.transcriptionProgress.collectAsStateWithLifecycle()
     val sleepTimerEndOfTrack by playerViewModel.sleepTimerEndOfTrack.collectAsStateWithLifecycle()
     val showSleepTimerSheet by playerViewModel.showSleepTimerSheet.collectAsStateWithLifecycle()
 
@@ -454,6 +463,37 @@ fun NoorApp(
                 result.getOrNull()?.let { studyExportTemplate.format(it) } ?: studyExportFailed,
                 Toast.LENGTH_LONG
             ).show()
+        }
+    }
+
+    // --- Audio tag MediaStore write-request flow ---
+    var pendingTagSync by remember { mutableStateOf<PendingMediaTagSync?>(null) }
+    val tagSyncLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult()
+    ) { result ->
+        val pending = pendingTagSync
+        pendingTagSync = null
+        if (pending != null) {
+            if (result.resultCode == Activity.RESULT_OK) {
+                exportScope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        MediaTagSync.applyDirect(
+                            context, pending.uriString, pending.title, pending.artist, pending.album
+                        )
+                    }
+                    Toast.makeText(
+                        context,
+                        context.getString(
+                            if (ok) R.string.audio_tags_media_store_synced else R.string.audio_tags_failed
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } else {
+                Toast.makeText(
+                    context, context.getString(R.string.audio_tags_media_store_prompt), Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 
@@ -700,7 +740,8 @@ fun NoorApp(
                                 onOpenNowPlaying = { showNowPlaying = true },
                                 onPlayNext = { playerViewModel.playNext(it) },
                                 onToggleFavorite = { libraryViewModel.toggleFavorite(it) },
-                                onOpenTrackInfo = { playerViewModel.openVideoInfo(it) }
+                                onOpenTrackInfo = { playerViewModel.openVideoInfo(it) },
+                                onEditTags = { playerViewModel.openAudioTagEditor(it) }
                             )
                         }
                         libraryDestination(
@@ -794,6 +835,33 @@ fun NoorApp(
                                 onAutoFrameRateChanged = { enabled ->
                                     settingsViewModel.setAutoFrameRate(enabled)
                                     playerViewModel.setAutoFrameRate(enabled)
+                                },
+                                crossfadeSeconds = crossfadeSeconds,
+                                onCrossfadeChanged = { seconds ->
+                                    settingsViewModel.setCrossfadeSeconds(seconds)
+                                    playerViewModel.setCrossfadeSeconds(seconds)
+                                },
+                                models = aiModels,
+                                onImportModel = { uri ->
+                                    settingsViewModel.importModel(uri) { ok, name ->
+                                        val msg = if (ok) {
+                                            context.getString(R.string.ai_models_imported, name.orEmpty())
+                                        } else {
+                                            context.getString(R.string.ai_models_import_failed)
+                                        }
+                                        Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                    }
+                                },
+                                onDeleteModel = { id ->
+                                    settingsViewModel.deleteModel(id) { ok ->
+                                        if (ok) {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.ai_models_deleted),
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    }
                                 }
                             )
                         }
@@ -1119,7 +1187,46 @@ fun NoorApp(
             },
             onDeleteNote = { id -> playerViewModel.deleteStudyNote(id) },
             onExportMarkdown = { exportStudyNotes() },
+            pomodoroState = pomodoroState,
+            pomodoroAutoPause = pomodoroAutoPause,
+            onPomodoroPreset = { playerViewModel.setPomodoroPreset(it) },
+            onPomodoroStart = { playerViewModel.startPomodoro() },
+            onPomodoroPause = { playerViewModel.pausePomodoro() },
+            onPomodoroReset = { playerViewModel.resetPomodoro() },
+            onPomodoroAutoPauseChanged = { playerViewModel.setPomodoroAutoPause(it) },
             onDismiss = { showStudyNotes = false }
+        )
+    }
+
+    tagEditorItem?.let { item ->
+        AudioTagEditorDialog(
+            item = item,
+            onSave = { title, artist, album ->
+                playerViewModel.updateAudioTags(item, title, artist, album) { pending ->
+                    if (pending != null) {
+                        pendingTagSync = pending
+                        runCatching {
+                            tagSyncLauncher.launch(
+                                IntentSenderRequest.Builder(pending.sender).build()
+                            )
+                        }.onFailure {
+                            pendingTagSync = null
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.audio_tags_media_store_prompt),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.audio_tags_saved),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+            },
+            onDismiss = { playerViewModel.closeAudioTagEditor() }
         )
     }
 
@@ -1134,6 +1241,39 @@ fun NoorApp(
             },
             onExportSrt = { exportTranscript("SRT") },
             onExportVtt = { exportTranscript("VTT") },
+            isTranscribing = transcriptionProgress != null,
+            transcriptionProgress = transcriptionProgress,
+            onTranscribe = {
+                val unavailableText = context.getString(R.string.transcript_pcm_unavailable)
+                val extractionFailedText = context.getString(R.string.transcript_extraction_failed)
+                playerViewModel.transcribeActiveAudio(
+                    onSuccess = { file ->
+                        val content = runCatching { file.readText(Charsets.UTF_8) }.getOrDefault("")
+                        playerViewModel.loadLocalSrtFile(file.name, content)
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.transcript_saved_loaded, file.name),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                    onError = { error ->
+                        Toast.makeText(
+                            context,
+                            if (error.message == "ON_DEVICE_SPEECH_UNAVAILABLE") unavailableText
+                            else extractionFailedText,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                )
+            },
+            onCancelTranscribe = {
+                playerViewModel.cancelTranscription()
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.transcript_cancelled),
+                    Toast.LENGTH_SHORT
+                ).show()
+            },
             onDismiss = { showTranscript = false }
         )
     }

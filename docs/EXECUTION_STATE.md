@@ -1,6 +1,13 @@
 # Execution State
 
-Last updated: 2027-01-01
+Last updated: 2027-01-02
+
+## v3.0.0 release candidate (Phase 5)
+- Version `3.0.0` (`versionCode` 13); Room DB version 4 (`mx_player_db`) with tested non-destructive `MIGRATION_3_4` (adds `artist`/`album` to `media_items`). applicationId/namespace unchanged.
+- Phase 5 features implemented: home media widget (`NoorMediaWidgetProvider`), `MediaLibraryService` + Android Auto metadata (`MediaTreeBuilder`), offline audio→PCM→SRT/VTT pipeline with honest unavailable speech runtime, Settings on-device AI model manager (SAF import/size/SHA-256/delete), crossfade setters Off/2–12 s, Study Mode Pomodoro timer, audio tag editor with MediaStore sync.
+- New tests: `MediaTreeBuilderTest`, `SrtGeneratorTest`, `PomodoroTimerTest`, `CrossfadeTest`, `MediaTagSyncTest`, `NoorMediaWidgetProviderTest`, v3→v4 in `DatabaseMigrationTest`; existing suites unchanged.
+- API compatibility: no STT Maven artifact added (keeps APK under 25 MB and R8-safe); recognition reports unavailable rather than fabricating output. Physical-device verification (widget host, Android Auto head unit, MediaStore confirmation dialog) still pending.
+- EN/AR string parity verified for all new keys; docs/ProGuard refreshed; CI status recorded after push.
 
 ## Release baseline
 - Latest published release: **v2.1.0** (`versionCode` 12, tag `v2.1.0`) — full visual redesign "Warm light on ink"; Release run `52953154931` success (signed APK 18,656,469 bytes + `.sha256`).

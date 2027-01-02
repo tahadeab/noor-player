@@ -46,6 +46,17 @@
 -keep class com.tahadeab.noorplayer.NoorApplication { *; }
 -keep class com.tahadeab.noorplayer.MainActivity { *; }
 
+# --- v3.0.0: widget, MediaLibraryService / Android Auto, offline AI pipeline ---
+-keep class com.tahadeab.noorplayer.widget.** { *; }
+-keep class com.tahadeab.noorplayer.playback.PlaybackService { *; }
+-keep class com.tahadeab.noorplayer.playback.MediaTreeBuilder { *; }
+-keep class com.tahadeab.noorplayer.ai.** { *; }
+-keep class com.tahadeab.noorplayer.study.** { *; }
+-keep class com.tahadeab.noorplayer.security.MediaTagSync { *; }
+-keep class androidx.media3.session.MediaLibraryService { *; }
+-keep class androidx.media3.session.MediaButtonReceiver { *; }
+-keep class androidx.media3.session.MediaSessionService { *; }
+
 # --- Kotlin metadata (needed by reflection/serialization) ---
 -keepattributes RuntimeVisibleAnnotations,RuntimeVisibleParameterAnnotations,AnnotationDefault,Signature,InnerClasses,EnclosingMethod
 

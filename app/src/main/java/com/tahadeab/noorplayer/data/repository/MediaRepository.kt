@@ -53,6 +53,10 @@ class MediaRepository(private val context: Context) {
     suspend fun getPlaylistMediaOnce(playlistId: Long): List<MediaItemEntity> =
         dao.getPlaylistMediaOnce(playlistId)
 
+    suspend fun getAllMediaOnce(): List<MediaItemEntity> = dao.getAllMediaOnce()
+
+    suspend fun getAllPlaylistsOnce(): List<PlaylistEntity> = dao.getAllPlaylistsOnce()
+
     fun playlistItemCount(playlistId: Long): Flow<Int> = dao.getPlaylistItemCount(playlistId)
 
     /**
@@ -89,7 +93,9 @@ class MediaRepository(private val context: Context) {
                 if (old == null) item else item.copy(
                     lastPositionMs = old.lastPositionMs,
                     isFavorite = old.isFavorite,
-                    isHiddenInVault = old.isHiddenInVault
+                    isHiddenInVault = old.isHiddenInVault,
+                    artist = old.artist.ifBlank { item.artist },
+                    album = old.album.ifBlank { item.album }
                 )
             }
             dao.insertMediaItems(merged)
@@ -132,6 +138,16 @@ class MediaRepository(private val context: Context) {
 
     suspend fun toggleFavorite(id: String, isFavorite: Boolean) {
         dao.toggleFavorite(id, isFavorite)
+    }
+
+    /** Updates user-edited audio tags in Room (title, artist, album). */
+    suspend fun updateAudioTags(id: String, title: String, artist: String, album: String) {
+        dao.updateMediaTags(
+            id = id,
+            title = title.trim().ifBlank { "Audio" },
+            artist = artist.trim(),
+            album = album.trim()
+        )
     }
 
     suspend fun toggleVaultHidden(id: String, isHidden: Boolean) {

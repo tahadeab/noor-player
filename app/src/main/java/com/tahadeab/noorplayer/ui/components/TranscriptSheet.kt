@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -53,6 +54,10 @@ fun TranscriptSheet(
     onSeek: (Long) -> Unit,
     onExportSrt: () -> Unit,
     onExportVtt: () -> Unit,
+    isTranscribing: Boolean = false,
+    transcriptionProgress: Float? = null,
+    onTranscribe: () -> Unit = {},
+    onCancelTranscribe: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -121,6 +126,42 @@ fun TranscriptSheet(
                 }
             }
 
+            Spacer(Modifier.height(10.dp))
+            if (isTranscribing) {
+                Text(
+                    text = stringResource(R.string.transcript_generating) +
+                        (transcriptionProgress?.let { " ${(it * 100).toInt()}%" } ?: ""),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(
+                    progress = { transcriptionProgress?.coerceIn(0f, 1f) ?: 0f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("transcript_progress")
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    onClick = onCancelTranscribe,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("transcript_cancel")
+                ) {
+                    Text(stringResource(R.string.cancel), fontSize = 13.sp)
+                }
+            } else {
+                Button(
+                    onClick = onTranscribe,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("transcript_generate_srt")
+                ) {
+                    Text(stringResource(R.string.transcript_generate_srt), fontSize = 13.sp)
+                }
+            }
             Spacer(Modifier.height(10.dp))
             Row(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),

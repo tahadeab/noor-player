@@ -3,7 +3,19 @@ package com.tahadeab.noorplayer.ui.viewmodel
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
+import android.content.IntentSender
+import android.net.Uri
 import android.os.Bundle
+import com.tahadeab.noorplayer.ai.AudioPcmExtractor
+import com.tahadeab.noorplayer.ai.TranscriptionPipeline
+import com.tahadeab.noorplayer.ai.UnavailableOnDeviceSpeechRecognizer
+import com.tahadeab.noorplayer.playback.CrossfadeOptions
+import com.tahadeab.noorplayer.security.MediaTagSync
+import com.tahadeab.noorplayer.security.PendingMediaTagSync
+import com.tahadeab.noorplayer.study.PomodoroLogic
+import com.tahadeab.noorplayer.study.PomodoroPreset
+import com.tahadeab.noorplayer.study.PomodoroState
+import java.io.File
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.C
@@ -219,6 +231,7 @@ class PlayerViewModel(
             applyBassBoostToController(c, _bassBoostStrength.value)
             applyVirtualizerToController(c, _virtualizerStrength.value)
             applyAutoFrameRateToController(c, _autoFrameRate.value)
+            applyCrossfadeToController(c, _crossfadeSeconds.value)
             pendingPlay?.let { pending ->
                 pendingPlay = null
                 startPlaybackOnController(c, pending.item, pending.startPosMs)
@@ -227,10 +240,23 @@ class PlayerViewModel(
     }
 
     private fun mediaItemFor(item: MediaItemEntity): MediaItem {
+        val artist = item.artist.ifBlank {
+            val idx = item.title.indexOf(" - ")
+            if (idx > 0) item.title.substring(0, idx).trim() else ""
+        }
+        val album = item.album.ifBlank { item.folderName }
+        val metadata = MediaMetadata.Builder()
+            .setTitle(item.title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+            .setMediaType(
+                if (item.isVideo) MediaMetadata.MEDIA_TYPE_VIDEO else MediaMetadata.MEDIA_TYPE_MUSIC
+            )
+            .build()
         val builder = MediaItem.Builder()
             .setMediaId(item.id)
             .setUri(item.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(item.title).build())
+            .setMediaMetadata(metadata)
         val lower = item.uri.lowercase()
         when {
             lower.contains(".m3u8") -> builder.setMimeType("application/x-mpegURL")
@@ -258,7 +284,18 @@ class PlayerViewModel(
         applyBassBoostToController(c, _bassBoostStrength.value)
         applyVirtualizerToController(c, _virtualizerStrength.value)
         applyAutoFrameRateToController(c, _autoFrameRate.value)
+        applyCrossfadeToController(c, _crossfadeSeconds.value)
         c.play()
+    }
+
+    private fun applyCrossfadeToController(c: MediaController, seconds: Int) {
+        runCatching {
+            val args = Bundle().apply { putInt(PlaybackService.KEY_CROSSFADE_SECONDS, seconds) }
+            c.sendCustomCommand(
+                SessionCommand(PlaybackService.COMMAND_SET_CROSSFADE, Bundle.EMPTY),
+                args
+            )
+        }
     }
 
     private fun applyBoostToController(c: MediaController, percent: Int) {
@@ -587,6 +624,18 @@ class PlayerViewModel(
     private val playbackPrefs = getApplication<Application>()
         .getSharedPreferences("noor_playback_prefs", Context.MODE_PRIVATE)
 
+    private val _crossfadeSeconds = MutableStateFlow(
+        CrossfadeOptions.sanitize(playbackPrefs.getInt("crossfade_seconds", CrossfadeOptions.DEFAULT_SECONDS))
+    )
+    val crossfadeSeconds: StateFlow<Int> = _crossfadeSeconds.asStateFlow()
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        val sanitized = CrossfadeOptions.sanitize(seconds)
+        _crossfadeSeconds.value = sanitized
+        playbackPrefs.edit().putInt("crossfade_seconds", sanitized).apply()
+        _controller.value?.let { applyCrossfadeToController(it, sanitized) }
+    }
+
     private val _skipSilenceEnabled = MutableStateFlow(playbackPrefs.getBoolean("skip_silence", false))
     val skipSilenceEnabled: StateFlow<Boolean> = _skipSilenceEnabled.asStateFlow()
 
@@ -664,6 +713,164 @@ class PlayerViewModel(
             }
         }
         _showSleepTimerSheet.value = false
+    }
+
+    // Study Mode Pomodoro focus timer
+    private val studyPrefs = getApplication<Application>()
+        .getSharedPreferences("noor_study_prefs", Context.MODE_PRIVATE)
+
+    private val _pomodoroState = MutableStateFlow(
+        PomodoroState(
+            preset = PomodoroPreset.entries.firstOrNull {
+                it.name == studyPrefs.getString("pomodoro_preset", null)
+            } ?: PomodoroPreset.FOCUS_25_5
+        )
+    )
+    val pomodoroState: StateFlow<PomodoroState> = _pomodoroState.asStateFlow()
+
+    private val _pomodoroAutoPause = MutableStateFlow(studyPrefs.getBoolean("pomodoro_auto_pause", false))
+    val pomodoroAutoPause: StateFlow<Boolean> = _pomodoroAutoPause.asStateFlow()
+
+    private var pomodoroJob: Job? = null
+
+    fun setPomodoroPreset(preset: PomodoroPreset) {
+        pomodoroJob?.cancel()
+        pomodoroJob = null
+        _pomodoroState.value = PomodoroLogic.setPreset(_pomodoroState.value, preset)
+        studyPrefs.edit().putString("pomodoro_preset", preset.name).apply()
+    }
+
+    fun startPomodoro() {
+        _pomodoroState.value = PomodoroLogic.start(_pomodoroState.value)
+        if (pomodoroJob?.isActive == true) return
+        pomodoroJob = viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val current = _pomodoroState.value
+                if (!current.running) continue
+                val tick = PomodoroLogic.tick(current, 1000L)
+                _pomodoroState.value = tick.state
+                if (tick.focusCompleted && _pomodoroAutoPause.value) {
+                    setPlaying(false)
+                }
+            }
+        }
+    }
+
+    fun pausePomodoro() {
+        _pomodoroState.value = PomodoroLogic.pause(_pomodoroState.value)
+    }
+
+    fun resetPomodoro() {
+        _pomodoroState.value = PomodoroLogic.reset(_pomodoroState.value)
+    }
+
+    fun setPomodoroAutoPause(enabled: Boolean) {
+        _pomodoroAutoPause.value = enabled
+        studyPrefs.edit().putBoolean("pomodoro_auto_pause", enabled).apply()
+    }
+
+    // Audio tag editor
+    private val _tagEditorItem = MutableStateFlow<MediaItemEntity?>(null)
+    val tagEditorItem: StateFlow<MediaItemEntity?> = _tagEditorItem.asStateFlow()
+
+    fun openAudioTagEditor(item: MediaItemEntity) {
+        _tagEditorItem.value = item
+    }
+
+    fun closeAudioTagEditor() {
+        _tagEditorItem.value = null
+    }
+
+    fun updateAudioTags(
+        item: MediaItemEntity,
+        title: String,
+        artist: String,
+        album: String,
+        onMediaStoreRequest: (PendingMediaTagSync?) -> Unit = {}
+    ) {
+        val cleanTitle = title.trim().ifBlank { item.title }
+        val cleanArtist = artist.trim()
+        val cleanAlbum = album.trim()
+        viewModelScope.launch {
+            val ok = runCatching {
+                repository.updateAudioTags(item.id, cleanTitle, cleanArtist, cleanAlbum)
+            }.isSuccess
+            if (!ok) {
+                onMediaStoreRequest(null)
+                return@launch
+            }
+            val updated = item.copy(
+                title = cleanTitle,
+                artist = cleanArtist,
+                album = cleanAlbum,
+                folderName = cleanAlbum.ifBlank { item.folderName }
+            )
+            if (_currentMediaItem.value?.id == item.id) {
+                _currentMediaItem.value = updated
+            }
+            _tagEditorItem.value = null
+            val context = getApplication<Application>()
+            val direct = withContext(Dispatchers.IO) {
+                MediaTagSync.applyDirect(context, item.uri, cleanTitle, cleanArtist, cleanAlbum)
+            }
+            if (direct || !MediaTagSync.canSync(item.uri)) {
+                onMediaStoreRequest(null)
+            } else {
+                val sender = MediaTagSync.createWriteRequest(context, item.uri)
+                onMediaStoreRequest(
+                    sender?.let {
+                        PendingMediaTagSync(item.uri, cleanTitle, cleanArtist, cleanAlbum, it)
+                    }
+                )
+            }
+        }
+    }
+
+    // Offline audio -> SRT transcription
+    private val _transcriptionProgress = MutableStateFlow<Float?>(null)
+    val transcriptionProgress: StateFlow<Float?> = _transcriptionProgress.asStateFlow()
+
+    private var transcriptionJob: Job? = null
+
+    fun transcribeActiveAudio(
+        onSuccess: (File) -> Unit = {},
+        onError: (Throwable) -> Unit = {}
+    ) {
+        val item = _currentMediaItem.value ?: return
+        if (item.id.startsWith("vault_")) {
+            onError(IllegalStateException("VAULT_NOT_SUPPORTED"))
+            return
+        }
+        if (transcriptionJob?.isActive == true) return
+        val app = getApplication<Application>()
+        transcriptionJob = viewModelScope.launch {
+            _transcriptionProgress.value = 0f
+            val pipeline = TranscriptionPipeline(
+                extractor = AudioPcmExtractor(app),
+                recognizer = UnavailableOnDeviceSpeechRecognizer
+            )
+            val result = try {
+                pipeline.transcribe(
+                    context = app,
+                    uri = Uri.parse(item.uri),
+                    baseName = item.title,
+                    format = "SRT",
+                    onProgress = { _transcriptionProgress.value = it }
+                )
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                _transcriptionProgress.value = null
+                throw e
+            }
+            _transcriptionProgress.value = null
+            result.onSuccess { onSuccess(it.file) }.onFailure { onError(it) }
+        }
+    }
+
+    fun cancelTranscription() {
+        transcriptionJob?.cancel()
+        transcriptionJob = null
+        _transcriptionProgress.value = null
     }
 
     // Modals & Dialogs UI State

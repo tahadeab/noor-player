@@ -157,4 +157,56 @@ class DatabaseMigrationTest {
         }
         context.deleteDatabase(dbName)
     }
+
+    @Test
+    fun migration3To4AddsAudioTagColumnsAndPreservesData() {
+        val context: Context = RuntimeEnvironment.getApplication()
+        val dbName = "migration-3-4-test.db"
+        context.deleteDatabase(dbName)
+        val v3Config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(dbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(3) {
+                override fun onCreate(db: SupportSQLiteDatabase) {
+                    db.execSQL("CREATE TABLE IF NOT EXISTS `media_items` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `uri` TEXT NOT NULL, `folderName` TEXT NOT NULL, `durationMs` INTEGER NOT NULL, `fileSize` INTEGER NOT NULL, `resolution` TEXT NOT NULL, `isVideo` INTEGER NOT NULL, `lastPositionMs` INTEGER NOT NULL, `isFavorite` INTEGER NOT NULL, `isHiddenInVault` INTEGER NOT NULL, `dateAdded` INTEGER NOT NULL, `mimeType` TEXT NOT NULL, `thumbnailUri` TEXT, `defaultDecoder` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                    db.execSQL("CREATE TABLE IF NOT EXISTS `playlists` (`playlistId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `createdDate` INTEGER NOT NULL)")
+                    db.execSQL("CREATE TABLE IF NOT EXISTS `playlist_items` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `playlistId` INTEGER NOT NULL, `mediaId` TEXT NOT NULL)")
+                    db.execSQL("CREATE TABLE IF NOT EXISTS `app_settings` (`id` INTEGER NOT NULL, `vaultPin` TEXT NOT NULL, `defaultDecoder` TEXT NOT NULL, `themeMode` TEXT NOT NULL, `volumeBoostEnabled` INTEGER NOT NULL, `maxAudioVolumePercent` INTEGER NOT NULL, `backgroundPlayMode` INTEGER NOT NULL, `autoResumePlayback` INTEGER NOT NULL, `equalizerPreset` TEXT NOT NULL, `subtitleFontSizeSp` INTEGER NOT NULL, `subtitleTextColorHex` TEXT NOT NULL, `subtitleBgColorHex` TEXT NOT NULL, `vaultPinSalt` TEXT NOT NULL, `vaultPinHash` TEXT NOT NULL, `vaultAutoLockMinutes` INTEGER NOT NULL, `vaultBiometricEnabled` INTEGER NOT NULL, `homeSections` TEXT NOT NULL, PRIMARY KEY(`id`))")
+                    db.execSQL("CREATE TABLE IF NOT EXISTS `vault_entries` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `mimeType` TEXT NOT NULL, `fileName` TEXT NOT NULL, `sizeBytes` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `isVideo` INTEGER NOT NULL, `originalUri` TEXT, `sha256` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, `originalDeleted` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                    db.execSQL("CREATE TABLE IF NOT EXISTS `study_notes` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `mediaId` TEXT NOT NULL, `mediaTitle` TEXT NOT NULL, `positionMs` INTEGER NOT NULL, `note` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)")
+                    db.execSQL("INSERT INTO media_items VALUES ('audio_7','Old Song','content://media/7','Music',5000,10,'',0,1234,1,0,100,'audio/mpeg',NULL,'HW')")
+                }
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+            })
+            .build()
+        FrameworkSQLiteOpenHelperFactory().create(v3Config).use { it.writableDatabase }
+        val v4Config = SupportSQLiteOpenHelper.Configuration.builder(context)
+            .name(dbName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(4) {
+                override fun onCreate(db: SupportSQLiteDatabase) = error("must migrate, not recreate")
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    assertEquals(3, oldVersion)
+                    assertEquals(4, newVersion)
+                    AppDatabase.MIGRATION_3_4.migrate(db)
+                }
+            })
+            .build()
+        FrameworkSQLiteOpenHelperFactory().create(v4Config).use { helper ->
+            val db = helper.writableDatabase
+            db.query("SELECT title, lastPositionMs, isFavorite, artist, album FROM media_items WHERE id='audio_7'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Old Song", c.getString(0))
+                assertEquals(1234L, c.getLong(1))
+                assertEquals(1, c.getInt(2))
+                assertEquals("", c.getString(3))
+                assertEquals("", c.getString(4))
+            }
+            db.execSQL("UPDATE media_items SET artist = 'Noor', album = 'Night' WHERE id='audio_7'")
+            db.query("SELECT artist, album FROM media_items WHERE id='audio_7'").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("Noor", c.getString(0))
+                assertEquals("Night", c.getString(1))
+            }
+        }
+        context.deleteDatabase(dbName)
+    }
 }

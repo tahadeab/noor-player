@@ -774,10 +774,11 @@ private fun NowPlayingPill(
 }
 
 internal fun musicArtist(item: MediaItemEntity, fallback: String): String {
+    if (item.artist.isNotBlank()) return item.artist.trim()
     val title = item.title
     val idx = title.indexOf(" - ")
     return if (idx > 0) title.substring(0, idx).trim().ifBlank { fallback } else fallback
 }
 
 internal fun musicAlbum(item: MediaItemEntity, fallback: String): String =
-    item.folderName.trim().ifBlank { fallback }
+    item.album.trim().ifBlank { item.folderName.trim() }.ifBlank { fallback }

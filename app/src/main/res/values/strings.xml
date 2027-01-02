@@ -547,4 +547,64 @@
     <string name="lan_nas_open">Open</string>
     <string name="lan_nas_browse_error">Could not list this location. Check the host, share and credentials.</string>
     <string name="lan_nas_empty_folder">This folder is empty.</string>
+
+    <!-- v3.0.0: Media widget -->
+    <string name="widget_description">Quick playback controls on your home screen</string>
+    <string name="widget_artwork_desc">Album artwork</string>
+    <string name="widget_idle_title">Noor Player</string>
+    <string name="widget_idle_artist">Ready to play</string>
+    <string name="widget_prev_desc">Previous</string>
+    <string name="widget_play_pause_desc">Play or pause</string>
+    <string name="widget_play_desc">Play</string>
+    <string name="widget_pause_desc">Pause</string>
+    <string name="widget_next_desc">Next</string>
+
+    <!-- v3.0.0: Crossfade -->
+    <string name="settings_crossfade_title">Crossfade</string>
+    <string name="settings_crossfade_desc">Gradual fade between audio tracks. Off uses a gapless transition.</string>
+    <string name="crossfade_off">Off</string>
+    <string name="crossfade_seconds_value">%1$d s</string>
+
+    <!-- v3.0.0: On-device AI models -->
+    <string name="settings_ai_models">On-device AI models</string>
+    <string name="settings_ai_models_desc">Import local model files (GGUF/ONNX/TFLite) for offline use. Nothing is downloaded automatically and no data leaves your device.</string>
+    <string name="ai_models_import">Import model</string>
+    <string name="ai_models_empty">No models imported yet.</string>
+    <string name="ai_models_delete">Delete model</string>
+    <string name="ai_models_imported">Imported %1$s</string>
+    <string name="ai_models_import_failed">Could not import the model</string>
+    <string name="ai_models_deleted">Model deleted</string>
+    <string name="ai_models_runtime_unavailable">No on-device AI runtime is bundled in this build. Model files can be managed here, but speech recognition is not available yet.</string>
+    <string name="ai_models_sha256">SHA-256</string>
+
+    <!-- v3.0.0: Pomodoro focus timer -->
+    <string name="pomodoro_title">Focus timer (Pomodoro)</string>
+    <string name="pomodoro_25_5">25 / 5</string>
+    <string name="pomodoro_50_10">50 / 10</string>
+    <string name="pomodoro_focus">Focus</string>
+    <string name="pomodoro_break">Break</string>
+    <string name="pomodoro_start">Start</string>
+    <string name="pomodoro_pause">Pause</string>
+    <string name="pomodoro_reset">Reset</string>
+    <string name="pomodoro_auto_pause">Pause playback when focus ends</string>
+    <string name="pomodoro_sessions">Completed focus sessions: %1$d</string>
+
+    <!-- v3.0.0: Audio to SRT -->
+    <string name="transcript_generate_srt">Transcribe audio to SRT</string>
+    <string name="transcript_generating">Extracting audio…</string>
+    <string name="transcript_pcm_unavailable">No on-device speech recognition runtime is bundled in this build, so no transcript was generated. Model file management is available in Settings.</string>
+    <string name="transcript_saved_loaded">Saved to %1$s and loaded as an external subtitle</string>
+    <string name="transcript_cancelled">Transcription cancelled</string>
+    <string name="transcript_audio_unavailable">This file has no local audio track.</string>
+    <string name="transcript_extraction_failed">Could not extract audio</string>
+
+    <!-- v3.0.0: Audio tag editor -->
+    <string name="audio_tags_edit">Edit tags</string>
+    <string name="audio_tags_title">Title</string>
+    <string name="audio_tags_artist">Artist</string>
+    <string name="audio_tags_album">Album</string>
+    <string name="audio_tags_saved">Tags updated</string>
+    <string name="audio_tags_failed">Could not update tags</string>
+    <string name="audio_tags_media_store_prompt">Confirm the system prompt to sync the tags into the audio file.</string>
+    <string name="audio_tags_media_store_synced">Tags synced with the audio file</string>
 </resources>

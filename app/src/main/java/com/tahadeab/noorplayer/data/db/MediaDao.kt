@@ -73,6 +73,9 @@ interface MediaDao {
     @Query("UPDATE media_items SET lastPositionMs = :positionMs WHERE id = :id")
     suspend fun updatePlaybackPosition(id: String, positionMs: Long)
 
+    @Query("UPDATE media_items SET title = :title, artist = :artist, album = :album, folderName = :album WHERE id = :id")
+    suspend fun updateMediaTags(id: String, title: String, artist: String, album: String)
+
     @Query("UPDATE media_items SET isFavorite = :isFav WHERE id = :id")
     suspend fun toggleFavorite(id: String, isFav: Boolean)
 

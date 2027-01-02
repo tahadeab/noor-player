@@ -121,6 +121,7 @@ object MediaStoreScanner {
             add(MediaStore.Audio.Media.DATE_MODIFIED)
             add(MediaStore.Audio.Media.MIME_TYPE)
             add(MediaStore.Audio.Media.ALBUM)
+            add(MediaStore.Audio.Media.ARTIST)
             add(MediaStore.Audio.Media.IS_MUSIC)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 add(MediaStore.Audio.Media.BUCKET_DISPLAY_NAME)
@@ -149,6 +150,7 @@ object MediaStoreScanner {
                 val dateModifiedIdx = cursor.getColumnIndex(MediaStore.Audio.Media.DATE_MODIFIED)
                 val mimeIdx = cursor.getColumnIndex(MediaStore.Audio.Media.MIME_TYPE)
                 val albumIdx = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM)
+                val artistIdx = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST)
                 val bucketIdx = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     cursor.getColumnIndex(MediaStore.Audio.Media.BUCKET_DISPLAY_NAME)
                 } else {
@@ -170,6 +172,8 @@ object MediaStoreScanner {
                     val mime = mimeIdx.takeIf { it >= 0 }?.let { cursor.getString(it) }
                         ?: "audio/mpeg"
                     val album = albumIdx.takeIf { it >= 0 }?.let { cursor.getString(it) }.orEmpty()
+                    val artist = artistIdx.takeIf { it >= 0 }?.let { cursor.getString(it) }.orEmpty()
+                        .let { if (it.equals("<unknown>", ignoreCase = true)) "" else it }
                     val rawFolder = bucketIdx.takeIf { it >= 0 }?.let { cursor.getString(it) }.orEmpty()
                     val folder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         rawFolder.ifBlank { album.ifBlank { "Music" } }
@@ -189,7 +193,9 @@ object MediaStoreScanner {
                         resolution = format,
                         isVideo = false,
                         dateAdded = timestamp,
-                        mimeType = mime
+                        mimeType = mime,
+                        artist = artist,
+                        album = album
                     )
                 }
             }

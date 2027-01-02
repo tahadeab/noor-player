@@ -31,3 +31,12 @@
 - Study notes are indexed by Room with a single new table; Markdown export happens on IO.
 - Legacy unused Firebase AI/AppCheck dependencies removed from the release APK; app has no analytics/ads/telemetry SDKs.
 - No on-device performance benchmarks exist because there is no local emulator/device; numbers must be measured on the SM-N970U / Tab S8 before claiming targets.
+
+## v3.0.0 notes
+- No new Maven dependency, AI runtime or model weights are bundled, so APK size growth is limited to a few small screens/classes; releaseCheck stays well under the 25 MB budget (measured from CI artifacts).
+- Widget artwork is decoded off the main thread, downsampled to 128 px and cached as one JPEG file; updates are skipped when the snapshot is unchanged.
+- Library tree queries (`MediaTreeBuilder`) run on the service coroutine scope and page results; no media is indexed twice (reads existing Room rows).
+- PCM extraction runs on `Dispatchers.Default` with a progress callback; decoded PCM is held in memory (16 kHz mono 16-bit ≈ 1.9 MB/minute) and released after transcription.
+- Crossfade loop wakes every 50 ms only while the service is alive and writes `ExoPlayer.volume` only when the gain changes by > 0.005.
+- Pomodoro timer ticks once per second in the ViewModel while active; pure state machine is unit-tested without Android.
+- Audio tag edits update a single Room row and use a single MediaStore update (or one system confirmation prompt) per file.

@@ -567,4 +567,64 @@
     <string name="lan_nas_open">فتح</string>
     <string name="lan_nas_browse_error">تعذر عرض هذا الموقع. تحقق من المضيف والمشاركة وبيانات الدخول.</string>
     <string name="lan_nas_empty_folder">هذا المجلد فارغ.</string>
+
+    <!-- v3.0.0: Media widget -->
+    <string name="widget_description">أدوات تشغيل سريعة من الشاشة الرئيسية</string>
+    <string name="widget_artwork_desc">غلاف الألبوم</string>
+    <string name="widget_idle_title">نور بلاير</string>
+    <string name="widget_idle_artist">جاهز للتشغيل</string>
+    <string name="widget_prev_desc">السابق</string>
+    <string name="widget_play_pause_desc">تشغيل أو إيقاف مؤقت</string>
+    <string name="widget_play_desc">تشغيل</string>
+    <string name="widget_pause_desc">إيقاف مؤقت</string>
+    <string name="widget_next_desc">التالي</string>
+
+    <!-- v3.0.0: Crossfade -->
+    <string name="settings_crossfade_title">التلاشي المتقاطع</string>
+    <string name="settings_crossfade_desc">تلاشٍ تدريجي بين المقاطع الصوتية. عند الإيقاف يعمل الانتقال السريع دون فجوات.</string>
+    <string name="crossfade_off">إيقاف</string>
+    <string name="crossfade_seconds_value">%1$d ث</string>
+
+    <!-- v3.0.0: On-device AI models -->
+    <string name="settings_ai_models">نماذج الذكاء الاصطناعي على الجهاز</string>
+    <string name="settings_ai_models_desc">استورد ملفات نماذج محلية (GGUF/ONNX/TFLite) للاستخدام دون اتصال. لا يتم تنزيل أي نموذج تلقائيًا ولا تغادر بياناتك الجهاز.</string>
+    <string name="ai_models_import">استيراد نموذج</string>
+    <string name="ai_models_empty">لا توجد نماذج مستوردة بعد.</string>
+    <string name="ai_models_delete">حذف النموذج</string>
+    <string name="ai_models_imported">تم استيراد %1$s</string>
+    <string name="ai_models_import_failed">تعذر استيراد النموذج</string>
+    <string name="ai_models_deleted">تم حذف النموذج</string>
+    <string name="ai_models_runtime_unavailable">لا يتضمن هذا الإصدار محرك ذكاء اصطناعي على الجهاز. يمكنك إدارة ملفات النماذج هنا، لكن التعرف على الكلام غير متاح بعد.</string>
+    <string name="ai_models_sha256">SHA-256</string>
+
+    <!-- v3.0.0: Pomodoro focus timer -->
+    <string name="pomodoro_title">مؤقت التركيز (بومودورو)</string>
+    <string name="pomodoro_25_5">25 / 5</string>
+    <string name="pomodoro_50_10">50 / 10</string>
+    <string name="pomodoro_focus">تركيز</string>
+    <string name="pomodoro_break">استراحة</string>
+    <string name="pomodoro_start">ابدأ</string>
+    <string name="pomodoro_pause">إيقاف مؤقت</string>
+    <string name="pomodoro_reset">إعادة تعيين</string>
+    <string name="pomodoro_auto_pause">إيقاف التشغيل تلقائيًا عند انتهاء التركيز</string>
+    <string name="pomodoro_sessions">جلسات التركيز المكتملة: %1$d</string>
+
+    <!-- v3.0.0: Audio to SRT -->
+    <string name="transcript_generate_srt">تحويل الصوت إلى SRT</string>
+    <string name="transcript_generating">جارٍ استخراج الصوت…</string>
+    <string name="transcript_pcm_unavailable">لا يتوفر محرك تعرف صوتي على الجهاز في هذا الإصدار، لذلك لم يتم إنشاء نص. يمكنك إدارة ملفات النماذج من الإعدادات.</string>
+    <string name="transcript_saved_loaded">تم الحفظ في %1$s وتحميله كترجمة خارجية</string>
+    <string name="transcript_cancelled">تم إلغاء التحويل</string>
+    <string name="transcript_audio_unavailable">لا يحتوي هذا الملف على مسار صوتي محلي.</string>
+    <string name="transcript_extraction_failed">تعذر استخراج الصوت</string>
+
+    <!-- v3.0.0: Audio tag editor -->
+    <string name="audio_tags_edit">تعديل الوسوم</string>
+    <string name="audio_tags_title">الاسم</string>
+    <string name="audio_tags_artist">الفنان</string>
+    <string name="audio_tags_album">الألبوم</string>
+    <string name="audio_tags_saved">تم تحديث الوسوم</string>
+    <string name="audio_tags_failed">تعذر تحديث الوسوم</string>
+    <string name="audio_tags_media_store_prompt">وافق على الرسالة النظامية لمزامنة الوسوم مع ملف الصوت.</string>
+    <string name="audio_tags_media_store_synced">تمت مزامنة الوسوم مع ملف الصوت</string>
 </resources>

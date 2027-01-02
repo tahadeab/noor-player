@@ -19,7 +19,9 @@ data class MediaItemEntity(
     val dateAdded: Long = System.currentTimeMillis(),
     val mimeType: String = "video/mp4",
     val thumbnailUri: String? = null,
-    val defaultDecoder: String = "HW_PLUS"
+    val defaultDecoder: String = "HW_PLUS",
+    val artist: String = "",
+    val album: String = ""
 )
 
 @Entity(tableName = "playlists")

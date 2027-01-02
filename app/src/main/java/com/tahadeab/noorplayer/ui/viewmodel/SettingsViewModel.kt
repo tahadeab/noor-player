@@ -1,10 +1,15 @@
 package com.tahadeab.noorplayer.ui.viewmodel
 
 import android.app.Application
+import android.net.Uri
+import android.provider.OpenableColumns
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.tahadeab.noorplayer.AppContainer
 import com.tahadeab.noorplayer.R
+import com.tahadeab.noorplayer.ai.LocalModelInfo
+import com.tahadeab.noorplayer.playback.CrossfadeOptions
+import java.io.File
 import com.tahadeab.noorplayer.data.db.AppSettingsEntity
 import com.tahadeab.noorplayer.data.model.DecoderType
 import com.tahadeab.noorplayer.data.model.MXThemeMode
@@ -63,6 +68,79 @@ class SettingsViewModel(
     fun setAutoFrameRate(enabled: Boolean) {
         _autoFrameRate.value = enabled
         playbackPrefs.edit().putBoolean("auto_frame_rate", enabled).apply()
+    }
+
+    private val _crossfadeSeconds = MutableStateFlow(
+        CrossfadeOptions.sanitize(playbackPrefs.getInt("crossfade_seconds", CrossfadeOptions.DEFAULT_SECONDS))
+    )
+    val crossfadeSeconds: StateFlow<Int> = _crossfadeSeconds.asStateFlow()
+
+    fun setCrossfadeSeconds(seconds: Int) {
+        val sanitized = CrossfadeOptions.sanitize(seconds)
+        _crossfadeSeconds.value = sanitized
+        playbackPrefs.edit().putInt("crossfade_seconds", sanitized).apply()
+    }
+
+    private val _models = MutableStateFlow<List<LocalModelInfo>>(emptyList())
+    val models: StateFlow<List<LocalModelInfo>> = _models.asStateFlow()
+
+    fun refreshModels() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                runCatching { container.aiModelManager.listModels() }.getOrDefault(emptyList())
+            }
+            _models.value = list
+        }
+    }
+
+    fun importModel(uri: Uri, onResult: (Boolean, String?) -> Unit = { _, _ -> }) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    var displayName = "model.bin"
+                    runCatching {
+                        app.contentResolver.query(
+                            uri,
+                            arrayOf(OpenableColumns.DISPLAY_NAME),
+                            null,
+                            null,
+                            null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                                if (idx >= 0) cursor.getString(idx)?.takeIf { it.isNotBlank() }?.let { displayName = it }
+                            }
+                        }
+                    }
+                    val safeName = displayName.substringAfterLast('/').substringAfterLast('\\').ifBlank { "model.bin" }
+                    val temp = File(app.cacheDir, "import_${System.currentTimeMillis()}_$safeName")
+                    try {
+                        val input = app.contentResolver.openInputStream(uri) ?: error("Could not open the selected file")
+                        input.use { src -> temp.outputStream().use { dst -> src.copyTo(dst) } }
+                        container.aiModelManager.importModel(temp)
+                    } finally {
+                        runCatching { temp.delete() }
+                    }
+                }
+            }
+            result.onSuccess { info ->
+                refreshModels()
+                onResult(true, info.displayName)
+            }.onFailure { error ->
+                onResult(false, error.message)
+            }
+        }
+    }
+
+    fun deleteModel(id: String, onDeleted: (Boolean) -> Unit = {}) {
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) {
+                runCatching { container.aiModelManager.deleteModel(id) }.getOrDefault(false)
+            }
+            refreshModels()
+            onDeleted(deleted)
+        }
     }
 
     fun setThemeMode(mode: MXThemeMode) {
@@ -146,6 +224,7 @@ class SettingsViewModel(
     }
 
     init {
+        refreshModels()
         viewModelScope.launch {
             var restored = false
             repository.appSettings.filterNotNull().collect { settings ->

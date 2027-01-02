@@ -1,6 +1,10 @@
 # AI Models
 
-## Status (v2.0.0)
+## Status (v3.0.0)
+- Settings now exposes an **On-device AI models** section backed by `AiModelManager`: import a local model through SAF (`OpenDocument`), see each model's file name, size and full SHA-256, and delete it. Files stay in app-private storage; nothing is downloaded automatically and no model weights are bundled.
+- `ai/AudioPcmExtractor.kt` + `ai/SrtGenerator.kt` + `TranscriptionPipeline` provide a real offline pipeline (16 kHz mono PCM → timed segments → SRT/VTT in `Documents/NoorTranscripts`, auto-loaded as external subtitle). No speech recognition runtime is bundled in this build, so `UnavailableOnDeviceSpeechRecognizer` fails explicitly (`ON_DEVICE_SPEECH_UNAVAILABLE`) rather than fabricating transcript text. A future runtime plugs into the `OnDeviceSpeechRecognizer` interface.
+
+## Earlier status (v2.0.0)
 Optional on-device AI is intentionally **disabled** in this release: no AI runtime or model is bundled, and no model is downloaded automatically. The core player, subtitles, transcript, lyrics, playlists, vault and Study Mode work fully offline without any model. The legacy unused `firebase.ai` / `firebase.appcheck` dependencies were removed from the app build.
 
 ## Shipped interfaces

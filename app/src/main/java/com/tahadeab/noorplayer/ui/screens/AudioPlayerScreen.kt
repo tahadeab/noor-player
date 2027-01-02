@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.outlined.QueueMusic
@@ -95,7 +96,8 @@ fun AudioPlayerScreen(
     onOpenNowPlaying: () -> Unit = {},
     onPlayNext: (MediaItemEntity) -> Unit = {},
     onToggleFavorite: (MediaItemEntity) -> Unit = {},
-    onOpenTrackInfo: (MediaItemEntity) -> Unit = {}
+    onOpenTrackInfo: (MediaItemEntity) -> Unit = {},
+    onEditTags: (MediaItemEntity) -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(MusicTab.TRACKS) }
     var showPlaylistsDialog by remember { mutableStateOf(false) }
@@ -195,7 +197,8 @@ fun AudioPlayerScreen(
                         onPlayNext = { onPlayNext(audio) },
                         onAddToPlaylist = { addToPlaylistFor = audio },
                         onToggleFavorite = { onToggleFavorite(audio) },
-                        onOpenInfo = { onOpenTrackInfo(audio) }
+                        onOpenInfo = { onOpenTrackInfo(audio) },
+                        onEditTags = { onEditTags(audio) }
                     )
                 }
             }
@@ -256,7 +259,8 @@ fun AudioPlayerScreen(
                                 onPlayNext = { onPlayNext(audio) },
                                 onAddToPlaylist = { addToPlaylistFor = audio },
                                 onToggleFavorite = { onToggleFavorite(audio) },
-                                onOpenInfo = { onOpenTrackInfo(audio) }
+                                onOpenInfo = { onOpenTrackInfo(audio) },
+                                onEditTags = { onEditTags(audio) }
                             )
                         }
                     }
@@ -378,7 +382,8 @@ fun AudioPlayerScreen(
                                         onPlayNext = { onPlayNext(audio) },
                                         onAddToPlaylist = { addToPlaylistFor = audio },
                                         onToggleFavorite = { onToggleFavorite(audio) },
-                                        onOpenInfo = { onOpenTrackInfo(audio) }
+                                        onOpenInfo = { onOpenTrackInfo(audio) },
+                                        onEditTags = { onEditTags(audio) }
                                     )
                                 }
                             }
@@ -425,7 +430,8 @@ private fun TrackRow(
     onPlayNext: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onToggleFavorite: () -> Unit,
-    onOpenInfo: () -> Unit
+    onOpenInfo: () -> Unit,
+    onEditTags: () -> Unit = {}
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     Surface(
@@ -551,6 +557,15 @@ private fun TrackRow(
                             onToggleFavorite()
                         },
                         modifier = Modifier.testTag("audio_favorite_${audio.id}")
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.audio_tags_edit)) },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                        onClick = {
+                            menuOpen = false
+                            onEditTags()
+                        },
+                        modifier = Modifier.testTag("audio_edit_tags_${audio.id}")
                     )
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.music_track_info)) },

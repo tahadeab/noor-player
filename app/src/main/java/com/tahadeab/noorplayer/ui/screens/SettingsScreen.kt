@@ -1,8 +1,12 @@
 package com.tahadeab.noorplayer.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,6 +64,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tahadeab.noorplayer.BuildConfig
 import com.tahadeab.noorplayer.R
+import com.tahadeab.noorplayer.ai.LocalModelInfo
+import com.tahadeab.noorplayer.playback.CrossfadeOptions
 import com.tahadeab.noorplayer.ui.components.NoorSearchField
 import com.tahadeab.noorplayer.ui.theme.NoorAccent
 import com.tahadeab.noorplayer.data.model.DecoderType
@@ -144,11 +150,19 @@ fun SettingsScreen(
     onDismissUpdate: () -> Unit = {},
     ffmpegAvailable: Boolean = false,
     autoFrameRate: Boolean = true,
-    onAutoFrameRateChanged: (Boolean) -> Unit = {}
+    onAutoFrameRateChanged: (Boolean) -> Unit = {},
+    crossfadeSeconds: Int = 0,
+    onCrossfadeChanged: (Int) -> Unit = {},
+    models: List<LocalModelInfo> = emptyList(),
+    onImportModel: (Uri) -> Unit = {},
+    onDeleteModel: (String) -> Unit = {}
 ) {
     val uriHandler = LocalUriHandler.current
     var showUpdateDialog by remember { mutableStateOf(false) }
     var settingsQuery by remember { mutableStateOf("") }
+    val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) onImportModel(uri)
+    }
     val q = settingsQuery.trim().lowercase()
     fun matches(vararg keys: String): Boolean =
         q.isBlank() || keys.any { it.lowercase().contains(q) }
@@ -401,6 +415,48 @@ fun SettingsScreen(
 
         Spacer(Modifier.height(18.dp))
 
+        // ---------- CROSSFADE ----------
+        if (matches(stringResource(R.string.settings_crossfade_title), stringResource(R.string.settings_crossfade_desc), "crossfade", "gapless", "fade")) {
+            SettingsGroupHeader(stringResource(R.string.settings_crossfade_title), Icons.Outlined.GraphicEq)
+            SettingsCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_crossfade_desc),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        CrossfadeOptions.DURATIONS_SECONDS.forEach { seconds ->
+                            val selected = CrossfadeOptions.sanitize(crossfadeSeconds) == seconds
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onCrossfadeChanged(seconds) },
+                                label = {
+                                    Text(
+                                        if (seconds == 0) stringResource(R.string.crossfade_off)
+                                        else stringResource(R.string.crossfade_seconds_value, seconds),
+                                        fontSize = 12.sp
+                                    )
+                                },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                ),
+                                modifier = Modifier.testTag("settings_crossfade_$seconds")
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+        }
+
         // ---------- AUDIO ----------
         if (matches(stringResource(R.string.settings_audio), stringResource(R.string.settings_eq_title), "equalizer")) {
         SettingsGroupHeader(stringResource(R.string.settings_audio), Icons.Outlined.GraphicEq)
@@ -483,6 +539,80 @@ fun SettingsScreen(
         }
 
         Spacer(Modifier.height(18.dp))
+
+        // ---------- ON-DEVICE AI MODELS ----------
+        if (matches(stringResource(R.string.settings_ai_models), stringResource(R.string.settings_ai_models_desc), "ai", "model", "gguf", "onnx", "tflite", "whisper", "speech")) {
+            SettingsGroupHeader(stringResource(R.string.settings_ai_models), Icons.Outlined.Memory)
+            SettingsCard {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_ai_models_desc),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(R.string.ai_models_runtime_unavailable),
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.tertiary
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = { modelPicker.launch(arrayOf("*/*")) },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("ai_models_import_button")
+                    ) {
+                        Text(stringResource(R.string.ai_models_import), fontSize = 13.sp)
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    if (models.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.ai_models_empty),
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.testTag("ai_models_empty")
+                        )
+                    } else {
+                        models.forEach { model ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 6.dp)
+                                    .testTag("ai_model_${model.id}")
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = model.fileName,
+                                            fontWeight = FontWeight.Medium,
+                                            fontSize = 13.sp,
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = formatModelSize(model.sizeBytes),
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = { onDeleteModel(model.id) },
+                                        modifier = Modifier.testTag("ai_model_delete_${model.id}")
+                                    ) {
+                                        Text(stringResource(R.string.ai_models_delete))
+                                    }
+                                }
+                                Text(
+                                    text = stringResource(R.string.ai_models_sha256) + ": " + model.sha256,
+                                    fontSize = 9.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(18.dp))
+        }
 
         // ---------- UPDATES ----------
         if (matches(stringResource(R.string.settings_updates), stringResource(R.string.check_updates), stringResource(R.string.settings_about), "update", "version")) {
@@ -650,6 +780,7 @@ fun SettingsScreen(
         }
         if (q.isNotBlank() && listOf(
                 stringResource(R.string.settings_appearance), stringResource(R.string.settings_playback),
+                stringResource(R.string.settings_crossfade_title), stringResource(R.string.settings_ai_models),
                 stringResource(R.string.settings_audio), stringResource(R.string.settings_library),
                 stringResource(R.string.settings_updates), stringResource(R.string.settings_about),
                 stringResource(R.string.settings_backup)
@@ -678,6 +809,16 @@ fun SettingsScreen(
             )
         }
     }
+}
+
+private fun formatModelSize(bytes: Long): String = when {
+    bytes >= 1024L * 1024L * 1024L ->
+        String.format(java.util.Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
+    bytes >= 1024L * 1024L ->
+        String.format(java.util.Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+    bytes >= 1024L ->
+        String.format(java.util.Locale.US, "%.1f KB", bytes / 1024.0)
+    else -> "$bytes B"
 }
 
 @Composable

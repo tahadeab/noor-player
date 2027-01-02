@@ -51,3 +51,10 @@ Legend: ✅ implemented & CI-verified baseline, ✅ implemented in working/CI-pe
 | Queue | Move up/down, remove, save queue as named playlist (Phase 4) | no | no | Done: PlayerViewModel moveQueueItem/removeFromQueue/saveQueueAsPlaylist (Room playlist) + NowPlaying queue controls |
 | Streaming | LAN/NAS WebDAV + SMB browser with encrypted bookmarks (Phase 4) | no | no | Done: WebDavClient PROPFIND parser on OkHttp, smbj 0.14.0 SmbClient/SmbDataSource, NetworkServerStore Keystore-encrypted passwords, OnlineStreams LAN/NAS section |
 | CI/R8 | Release minification verification (Phase 4) | no | no | Done: releaseCheck buildType (non-debuggable, debug-signed) assembled in Android CI with mapping/APK artifacts |
+| Widget | Resizable 4×1/4×2 home media widget with artwork + transport controls (v3.0.0) | no | no | Done: NoorMediaWidgetProvider + widget_noor_media.xml wired to MediaButtonReceiver, state pushed from PlaybackService, Robolectric tests |
+| Android Auto | MediaLibraryService browsable tree + search (v3.0.0) | no | no | Done: Root → Recent/Tracks/Playlists/Albums/Artists, MediaLibrarySession callback, automotive_app_desc meta-data, MediaTreeBuilderTest |
+| Offline STT | Real audio → PCM → SRT/VTT pipeline + dedicated output folder (v3.0.0) | no | no | Done: AudioPcmExtractor (MediaExtractor/MediaCodec, 16 kHz mono, progress/cancel), SrtGenerator, auto-load external subtitle; no speech runtime bundled (honest unavailable) |
+| AI models | On-device AI model manager UI (v3.0.0) | no | no | Done: Settings section with SAF import, size, SHA-256, delete; no weights bundled/downloaded |
+| Audio | Crossfade durations Off/2/4/6/8/12 s with gapless Off (v3.0.0) | no | no | Done: CrossfadeOptions + PlaybackService gain loop + SET_CROSSFADE + Settings chips |
+| Study | Pomodoro focus timer 25/5 & 50/10 with optional auto-pause (v3.0.0) | no | no | Done: PomodoroLogic state machine + PlayerViewModel timer + StudyNotesSheet UI |
+| Music | Audio tag editor Title/Artist/Album with Room v4 + MediaStore sync (v3.0.0) | no | no | Done: AudioTagEditorDialog, Room migration 3→4 tested, scanner reads artist/album, MediaStore.createWriteRequest sync |

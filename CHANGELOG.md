@@ -4,6 +4,26 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [v3.0.0] - 2027-01-02
+
+### Home media widget & Android Auto
+- Resizable 4×1 / 4×2 home-screen media widget (`NoorMediaWidgetProvider`) with artwork (or launcher fallback), title, artist and Prev/Play-Pause/Next buttons wired to real Media3 `MediaButtonReceiver` key events; pushed from `PlaybackService` on metadata and play-state changes.
+- `PlaybackService` upgraded from `MediaSessionService` to `MediaLibraryService` with a browsable library tree (`Root → Recent / Tracks / Playlists / Albums / Artists`, search and paging) backed by Room; manifest declares the Media3/MediaBrowser service intents and the Android Auto `com.google.android.gms.car.application` metadata.
+
+### Offline audio → SRT & model manager
+- Real PCM extraction stage (`ai/AudioPcmExtractor.kt`): MediaExtractor + MediaCodec decode to 16 kHz mono 16-bit PCM off the main thread with progress and cancellation; pure downmix/resample helper unit-tested.
+- `ai/SrtGenerator.kt` formats SRT/VTT and writes to `Documents/NoorTranscripts`; `TranscriptionPipeline` auto-loads the generated file as an external subtitle. No speech runtime is bundled in this build, so transcription fails honestly with an explicit message instead of fabricating text.
+- Settings "On-device AI models" section: SAF import, list with size and full SHA-256, delete; nothing auto-downloads and no model weights are bundled.
+
+### Audio & Study upgrades
+- Crossfade setting (Off / 2 / 4 / 6 / 8 / 12 s) persisted in `noor_playback_prefs`, applied as real fade-out/fade-in gain at audio track transitions; Off keeps gapless playback.
+- Study Mode Pomodoro focus timer (25/5 and 50/10) with start/pause/reset, completed-session counter and optional auto-pause of playback when focus ends.
+- Audio tag editor dialog from the track ⋮ menu edits local Title/Artist/Album, updates Room and best-effort syncs MediaStore (with system write confirmation on Android 11+).
+- Room v4 non-destructive migration adds `artist` and `album` columns to `media_items`; scanner reads MediaStore artist/album; migration covered by `DatabaseMigrationTest`.
+
+### Release
+- Version bumped to `3.0.0` (`versionCode` 13); ProGuard keeps widget, MediaLibraryService, AI/Study classes; new EN/AR strings in parity; docs refreshed. No dependency weight added and no bundled model weights.
+
 ## [v2.1.0] - 2026-12-31
 
 ### Full visual redesign — "Warm light on ink"

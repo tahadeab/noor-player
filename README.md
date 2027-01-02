@@ -18,6 +18,12 @@ It plays local videos and audio, supports network streams, subtitles, gesture co
 
 ---
 
+## What's new in v3.0.0
+- **Home media widget**: resizable 4x1 / 4x2 widget with artwork, title, artist and working Prev / Play-Pause / Next controls.
+- **Android Auto / MediaLibraryService**: browsable on-device library tree (Recent, Tracks, Playlists, Albums, Artists) and search for car, Wear and MediaBrowser clients.
+- **Offline audio to SRT**: real MediaExtractor/MediaCodec PCM extraction (16 kHz mono) and SRT/VTT writer to `Documents/NoorTranscripts`; on-device AI model manager in Settings (local import, size, SHA-256, delete). No model is bundled or downloaded; speech recognition is honestly unavailable in this build.
+- **Crossfade** (Off / 2-12 s, gapless when Off), **Pomodoro focus timer** (25/5, 50/10, optional auto-pause) and an **audio tag editor** (Title/Artist/Album, Room + MediaStore sync).
+
 ## ✨ Features
 
 ### Playback
