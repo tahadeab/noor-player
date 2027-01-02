@@ -7,7 +7,10 @@ Last updated: 2027-01-02
 - Phase 5 features implemented: home media widget (`NoorMediaWidgetProvider`), `MediaLibraryService` + Android Auto metadata (`MediaTreeBuilder`), offline audio→PCM→SRT/VTT pipeline with honest unavailable speech runtime, Settings on-device AI model manager (SAF import/size/SHA-256/delete), crossfade setters Off/2–12 s, Study Mode Pomodoro timer, audio tag editor with MediaStore sync.
 - New tests: `MediaTreeBuilderTest`, `SrtGeneratorTest`, `PomodoroTimerTest`, `CrossfadeTest`, `MediaTagSyncTest`, `NoorMediaWidgetProviderTest`, v3→v4 in `DatabaseMigrationTest`; existing suites unchanged.
 - API compatibility: no STT Maven artifact added (keeps APK under 25 MB and R8-safe); recognition reports unavailable rather than fabricating output. Physical-device verification (widget host, Android Auto head unit, MediaStore confirmation dialog) still pending.
-- EN/AR string parity verified for all new keys; docs/ProGuard refreshed; CI status recorded after push.
+- EN/AR string parity verified: 533 keys in both `values/strings.xml` and `values-ar/strings.xml`, missing keys `[]`, no duplicates.
+- CI (Android CI on `1f1685a`, run 53257859167): **green** — debug APK, 99 unit tests (0 failed, 0 skipped), releaseCheck R8 build and mapping all succeeded.
+- CI artifact APK sizes: `app-debug.apk` 34,950,233 bytes (~33.33 MB), `app-releaseCheck.apk` 13,760,640 bytes (~13.12 MB) — well under the 25 MB release budget. No model weights bundled, no new dependencies.
+- Release candidate ready for `v3.0.0` tag (`versionName 3.0.0`, `versionCode 13`); physical-device checks remain pending.
 
 ## Release baseline
 - Latest published release: **v2.1.0** (`versionCode` 12, tag `v2.1.0`) — full visual redesign "Warm light on ink"; Release run `52953154931` success (signed APK 18,656,469 bytes + `.sha256`).
