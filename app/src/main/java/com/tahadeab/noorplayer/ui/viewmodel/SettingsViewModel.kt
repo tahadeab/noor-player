@@ -118,7 +118,7 @@ class SettingsViewModel(
                     try {
                         val input = app.contentResolver.openInputStream(uri) ?: error("Could not open the selected file")
                         input.use { src -> temp.outputStream().use { dst -> src.copyTo(dst) } }
-                        container.aiModelManager.importModel(temp)
+                        container.aiModelManager.importModel(temp).getOrThrow()
                     } finally {
                         runCatching { temp.delete() }
                     }

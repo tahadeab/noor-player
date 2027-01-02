@@ -99,7 +99,7 @@ object PlaybackDiagnostics {
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
 
-    private var mediaSession: MediaSession? = null
+    private var mediaSession: MediaLibrarySession? = null
     private var player: ExoPlayer? = null
     private var enhancer: LoudnessEnhancer? = null
     private var bassBoost: BassBoost? = null
@@ -434,12 +434,12 @@ class PlaybackService : MediaLibraryService() {
     private fun <T> libraryFuture(block: suspend () -> LibraryResult<T>): ListenableFuture<LibraryResult<T>> {
         val future = SettableFuture.create<LibraryResult<T>>()
         serviceScope.launch {
-            val result = try {
+            val result: LibraryResult<T> = try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LibraryResult.ofError(LibraryResult.RESULT_ERROR_UNKNOWN)
+                LibraryResult.ofError<T>(LibraryResult.RESULT_ERROR_UNKNOWN)
             }
             future.set(result)
         }
@@ -700,7 +700,7 @@ class PlaybackService : MediaLibraryService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = mediaSession?.player

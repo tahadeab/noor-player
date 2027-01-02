@@ -80,7 +80,7 @@ object MediaTreeBuilder {
         return when {
             parentId == ROOT_ID -> listOf(
                 folderItem(RECENT_ID, "Recent"),
-                folderItem(TRACKS_ID, "Tracks", MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC),
+                folderItem(TRACKS_ID, "Tracks", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED),
                 folderItem(PLAYLISTS_ID, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS),
                 folderItem(ALBUMS_ID, "Albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS),
                 folderItem(ARTISTS_ID, "Artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS)
@@ -94,7 +94,7 @@ object MediaTreeBuilder {
                 .map(::trackItem)
             parentId == PLAYLISTS_ID -> playlists
                 .sortedBy { it.name.lowercase() }
-                .map { folderItem(PLAYLIST_PREFIX + it.playlistId, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC) }
+                .map { folderItem(PLAYLIST_PREFIX + it.playlistId, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
             parentId.startsWith(PLAYLIST_PREFIX) -> {
                 val playlistId = parentId.removePrefix(PLAYLIST_PREFIX).toLongOrNull() ?: return emptyList()
                 playlistTracks[playlistId].orEmpty().map(::trackItem)
@@ -102,7 +102,7 @@ object MediaTreeBuilder {
             parentId == ALBUMS_ID -> audio
                 .groupBy(::albumOf)
                 .toSortedMap(String.CASE_INSENSITIVE_ORDER)
-                .map { (album, _) -> folderItem(ALBUM_PREFIX + album, album, MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC) }
+                .map { (album, _) -> folderItem(ALBUM_PREFIX + album, album, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
             parentId.startsWith(ALBUM_PREFIX) -> {
                 val album = parentId.removePrefix(ALBUM_PREFIX)
                 audio.filter { albumOf(it) == album }.sortedBy { it.title.lowercase() }.map(::trackItem)
@@ -110,7 +110,7 @@ object MediaTreeBuilder {
             parentId == ARTISTS_ID -> audio
                 .groupBy(::artistOf)
                 .toSortedMap(String.CASE_INSENSITIVE_ORDER)
-                .map { (artist, _) -> folderItem(ARTIST_PREFIX + artist, artist, MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC) }
+                .map { (artist, _) -> folderItem(ARTIST_PREFIX + artist, artist, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
             parentId.startsWith(ARTIST_PREFIX) -> {
                 val artist = parentId.removePrefix(ARTIST_PREFIX)
                 audio.filter { artistOf(it) == artist }.sortedBy { it.title.lowercase() }.map(::trackItem)
@@ -129,7 +129,7 @@ object MediaTreeBuilder {
         if (mediaId in setOf(RECENT_ID, TRACKS_ID, PLAYLISTS_ID, ALBUMS_ID, ARTISTS_ID)) {
             return when (mediaId) {
                 RECENT_ID -> folderItem(RECENT_ID, "Recent")
-                TRACKS_ID -> folderItem(TRACKS_ID, "Tracks", MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC)
+                TRACKS_ID -> folderItem(TRACKS_ID, "Tracks", MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
                 PLAYLISTS_ID -> folderItem(PLAYLISTS_ID, "Playlists", MediaMetadata.MEDIA_TYPE_FOLDER_PLAYLISTS)
                 ALBUMS_ID -> folderItem(ALBUMS_ID, "Albums", MediaMetadata.MEDIA_TYPE_FOLDER_ALBUMS)
                 else -> folderItem(ARTISTS_ID, "Artists", MediaMetadata.MEDIA_TYPE_FOLDER_ARTISTS)
@@ -142,19 +142,19 @@ object MediaTreeBuilder {
         if (mediaId.startsWith(PLAYLIST_PREFIX)) {
             val pid = mediaId.removePrefix(PLAYLIST_PREFIX).toLongOrNull() ?: return null
             return playlists.firstOrNull { it.playlistId == pid }
-                ?.let { folderItem(PLAYLIST_PREFIX + it.playlistId, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC) }
+                ?.let { folderItem(PLAYLIST_PREFIX + it.playlistId, it.name, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED) }
         }
         if (mediaId.startsWith(ALBUM_PREFIX)) {
             val album = mediaId.removePrefix(ALBUM_PREFIX)
             if (tracks.any { !it.isVideo && albumOf(it) == album }) {
-                return folderItem(mediaId, album, MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC)
+                return folderItem(mediaId, album, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
             }
             return null
         }
         if (mediaId.startsWith(ARTIST_PREFIX)) {
             val artist = mediaId.removePrefix(ARTIST_PREFIX)
             if (tracks.any { !it.isVideo && artistOf(it) == artist }) {
-                return folderItem(mediaId, artist, MediaMetadata.MEDIA_TYPE_FOLDER_MUSIC)
+                return folderItem(mediaId, artist, MediaMetadata.MEDIA_TYPE_FOLDER_MIXED)
             }
             return null
         }
