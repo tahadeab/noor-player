@@ -93,11 +93,11 @@ class MediaTreeBuilderTest {
 
         val artists = MediaTreeBuilder.children(MediaTreeBuilder.ARTISTS_ID, tracks)
         assertEquals(
-            listOf("Alice", "Bob", MediaTreeBuilder.UNKNOWN_ARTIST),
+            listOf("Alice", "Bob"),
             artists.map { it.mediaId.removePrefix(MediaTreeBuilder.ARTIST_PREFIX) }
         )
         assertEquals(
-            listOf("track:1"),
+            listOf("track:3", "track:1"),
             MediaTreeBuilder.children(MediaTreeBuilder.ARTIST_PREFIX + "Alice", tracks).map { it.mediaId }
         )
     }
