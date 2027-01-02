@@ -434,12 +434,13 @@ class PlaybackService : MediaLibraryService() {
     private fun <T> libraryFuture(block: suspend () -> LibraryResult<T>): ListenableFuture<LibraryResult<T>> {
         val future = SettableFuture.create<LibraryResult<T>>()
         serviceScope.launch {
+            @Suppress("UNCHECKED_CAST")
             val result: LibraryResult<T> = try {
                 block()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LibraryResult.ofError<T>(LibraryResult.RESULT_ERROR_UNKNOWN)
+                LibraryResult.ofError<Any>(LibraryResult.RESULT_ERROR_UNKNOWN) as LibraryResult<T>
             }
             future.set(result)
         }
